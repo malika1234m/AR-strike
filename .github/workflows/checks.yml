@@ -1,0 +1,58 @@
+name: Verify AR Strike
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/game-server-go/go.mod
+          cache-dependency-path: services/game-server-go/go.sum
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/admin-dashboard/package-lock.json
+      - name: Go formatting, analysis and race tests
+        working-directory: services/game-server-go
+        run: |
+          test -z "$(gofmt -l cmd internal)"
+          go vet ./...
+          go test -race ./...
+          go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: Dashboard checks
+        working-directory: apps/admin-dashboard
+        run: npm ci && npm test && npm run build && npm audit --audit-level=high
+      - name: Build application and run PostgreSQL tests
+        run: |
+          dotnet build services/application-api-dotnet/src -c Release
+          dotnet list services/application-api-dotnet/src package --vulnerable --include-transitive
+          docker compose -f docker-compose.yml -f infrastructure/docker/test.yml up -d --wait postgres redis
+          export DB_PASSWORD=$(docker compose exec -T postgres cat /db/password)
+          DB_PORT=15432 dotnet test services/application-api-dotnet/tests
+          docker compose -f docker-compose.yml -f infrastructure/docker/test.yml down
+      - name: Boot images and verify public routes
+        run: |
+          docker compose up -d --build --wait --wait-timeout 300
+          make integration
+      - name: Scan images
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: ar-strike-api:latest
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: 1
+      - name: Scan game and dashboard
+        run: |
+          for image in ar-strike-game ar-strike-admin; do
+            trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$image:latest"
+          done
+      - if: always()
+        run: docker compose down

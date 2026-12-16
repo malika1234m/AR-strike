@@ -10,3 +10,10 @@ contracts:
 test:
 	cd services/game-server-go && go vet ./... && go test -race ./...
 	dotnet build services/application-api-dotnet/src
+	cd apps/admin-dashboard && npm ci && npm test && npm run build
+
+.PHONY: integration
+integration:
+	node tests/end-to-end/auth.mjs
+	node tests/end-to-end/arena.mjs
+	dotnet run --project tests/integration

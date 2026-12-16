@@ -1,0 +1,7 @@
+services:
+  api:
+    image: ${REGISTRY}/ar-strike/api:${REVISION}
+  game:
+    image: ${REGISTRY}/ar-strike/game:${REVISION}
+  admin:
+    image: ${REGISTRY}/ar-strike/admin:${REVISION}

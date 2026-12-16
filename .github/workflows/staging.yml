@@ -1,0 +1,38 @@
+name: Staging release
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+concurrency: ar-strike-staging
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      INSTANCE: ${{ vars.STAGING_INSTANCE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.STAGING_ROLE }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: Build, verify, publish and roll out immutable images
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          docker compose up -d --build --wait --wait-timeout 300
+          node tests/end-to-end/auth.mjs
+          node tests/end-to-end/arena.mjs
+          for service in game api admin; do
+            dst="$REGISTRY/ar-strike/$service:$GITHUB_SHA"
+            docker tag "ar-strike-$service:latest" "$dst"
+            docker push "$dst"
+          done
+          command="cd /opt/ar-strike && ./scripts/deploy.sh '$REGISTRY' '$GITHUB_SHA' '$AWS_REGION'"
+          params=$(jq -cn --arg cmd "$command" '{commands:[$cmd]}')
+          id=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript --parameters "$params" --query Command.CommandId --output text)
+          aws ssm wait command-executed --command-id "$id" --instance-id "$INSTANCE"

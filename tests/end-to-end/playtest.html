@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AR Strike · Two-player playtest</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+        color: #f5f7fa;
+        background: #070b12;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        background: radial-gradient(
+          ellipse at 50% 15%,
+          #10243d,
+          transparent 65%
+        );
+        padding: 0 5% 28px;
+      }
+      header,
+      main,
+      footer {
+        max-width: 1050px;
+        margin: auto;
+      }
+      header,
+      footer,
+      .between {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 25px 0;
+        border-bottom: 1px solid #293444;
+      }
+      .brand {
+        font-size: 23px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 850;
+        font-style: italic;
+        letter-spacing: -1px;
+      }
+      code,
+      small {
+        font:
+          12px ui-monospace,
+          monospace;
+        letter-spacing: 1px;
+        color: #96abc6;
+      }
+      h1 {
+        font-weight: 660;
+        font-size: clamp(29px, 4vw, 43px);
+        letter-spacing: -0.05em;
+        margin: 29px 0 4px;
+      }
+      p {
+        color: #acc0d6;
+        margin: 8px 0 25px;
+        line-height: 1.5;
+        font-size: 15px;
+      }
+      .field {
+        overflow: hidden;
+        position: relative;
+        isolation: isolate;
+        background: #071927;
+        border: 1px solid #2f4867;
+        border-radius: 18px;
+        box-shadow: 0 16px 44px #02081288;
+      }
+      #scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      .score {
+        background: #09101ee0;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        text-align: center;
+        font:
+          bold 23px ui-monospace,
+          monospace;
+        padding: 14px 0;
+        border-bottom: 1px solid #284561;
+      }
+      .score b {
+        display: inline-block;
+        min-width: 40px;
+      }
+      .score time {
+        padding: 0 24px;
+        border-inline: 1px solid #2d4056;
+      }
+      .target {
+        height: clamp(290px, 42vh, 465px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 22px;
+      }
+      #badge {
+        color: #b6eaff;
+        font: 12px monospace;
+        letter-spacing: 1.3px;
+      }
+      #message {
+        font-size: 15px;
+        color: #c3dffd;
+        background: #07101cd1;
+        border-radius: 5px;
+        padding: 6px 10px;
+      }
+      .controls {
+        padding: 22px 28px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 6%;
+        background: #0c1624;
+        border-top: 1px solid #304763;
+      }
+      .bar {
+        height: 7px;
+        background: #29374c;
+        margin-top: 9px;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .bar div {
+        height: 100%;
+        width: 100%;
+        background: #00a8ff;
+        transition: width 0.2s ease;
+      }
+      #energy {
+        background: #ff5061;
+      }
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: none;
+        background: #18263b;
+        border-radius: 8px;
+        padding: 13px 20px;
+        font-size: 14px;
+        font-weight: 650;
+      }
+      button:hover {
+        filter: brightness(1.16);
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.6;
+      }
+      #action {
+        min-width: 220px;
+        background: #21e6a6;
+        color: #031512;
+        padding: 15px 24px;
+        font-size: 17px;
+      }
+      footer {
+        margin-top: 21px;
+        color: #97adc9;
+        font-size: 14px;
+      }
+      a {
+        color: #85cfff;
+        text-underline-offset: 4px;
+      }
+      @media (max-width: 650px) {
+        body {
+          padding: 0 4% 24px;
+        }
+        .controls {
+          grid-template-columns: 1fr 1fr;
+          gap: 18px;
+          padding: 16px;
+        }
+        #action {
+          grid-column: 1/3;
+          grid-row: 2;
+        }
+        .score {
+          font-size: 17px;
+        }
+        .score time {
+          padding: 0 15px;
+        }
+        .brand {
+          font-size: 20px;
+        }
+        header {
+          padding: 18px 0;
+        }
+        #message {
+          font-size: 13px;
+        }
+        .target {
+          height: 295px;
+        }
+        small {
+          font-size: 10px;
+        }
+        p {
+          font-size: 14px;
+        }
+        button {
+          padding: 10px 12px;
+        }
+        h1 {
+          margin-top: 17px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 48 38" height="29" fill="#00a8ff" aria-hidden="true">
+          <path
+            d="M0 36 19 2h10L10 36zM16 36l7-12h8l-4-7 5-9 16 28H36l-2-4H26l-2 4z"
+          /></svg
+        >AR STRIKE
+      </div>
+      <code id="label">SIMULATION</code>
+    </header>
+    <main>
+      <h1>Two-player arena</h1>
+      <p>
+        Play as Red against a simulated Blue player. Land four tags to score the
+        winning point. No camera needed.
+      </p>
+      <section class="field">
+        <svg
+          id="scene"
+          viewBox="0 0 1000 500"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+        >
+          <defs>
+            <radialGradient id="night">
+              <stop stop-color="#0c4d83" />
+              <stop offset="1" stop-color="#061022" />
+            </radialGradient>
+            <linearGradient id="glass" x1="0" x2="1" y2="1">
+              <stop stop-color="#b4f8ff" />
+              <stop offset=".5" stop-color="#1599ff" />
+              <stop offset="1" stop-color="#1233c7" />
+            </linearGradient>
+            <pattern
+              id="dots"
+              width="22"
+              height="22"
+              patternUnits="userSpaceOnUse"
+            >
+              <circle cx="1" cy="1" r="1" fill="#85d0ff" opacity=".27" />
+            </pattern>
+          </defs>
+          <rect width="1000" height="500" fill="url(#night)" />
+          <rect width="1000" height="500" fill="url(#dots)" />
+          <g stroke="#2075ad" opacity=".52" fill="none" id="grid"></g>
+          <g transform="translate(500 234)" fill="none">
+            <g stroke="#56caff" opacity=".6">
+              <circle r="143" stroke-dasharray="3 7" />
+              <circle r="123" stroke-width=".7" />
+              <path d="M-133 0h-45M133 0h45M0 -133v-25M0 133v25" />
+            </g>
+            <g stroke="#9ceeff" stroke-width="3">
+              <path
+                d="M-85 -64v-21h21M85 -64v-21h-21M-85 64v21h21M85 64v21h-21"
+              />
+            </g>
+            <g id="core" stroke="#bcefff">
+              <path
+                fill="url(#glass)"
+                d="M0 -68 59 -22 46 39 0 67 -46 39 -59 -22Z"
+              />
+              <path fill="#0646c4" d="M-46 39 0 13 46 39 0 67Z" />
+              <path fill="#21b9fd" d="M-59 -22 0 13 -46 39Z" />
+              <path fill="#1374da" d="M59 -22 0 13 46 39Z" />
+              <path fill="#44d5ff" d="M0 -68 0 13 -59 -22Z" />
+            </g>
+            <g stroke="white" stroke-width="2.5">
+              <circle r="15" />
+              <path d="M-24 0H-9M24 0H9M0 -24V-9M0 24V9" />
+            </g>
+          </g>
+        </svg>
+        <div class="score">
+          <span style="color: #ff687a">RED <b id="red">0</b></span
+          ><time id="time">01:00</time
+          ><span style="color: #4dc6ff"><b id="blue">0</b> BLUE</span>
+        </div>
+        <div class="target">
+          <span id="badge">BLUE / VIRTUAL TARGET</span>
+          <div id="message" role="status">Ready to connect two guests</div>
+        </div>
+        <div class="controls">
+          <div>
+            <div class="between">
+              <small>RED ENERGY</small><b id="units">10</b>
+            </div>
+            <div class="bar"><div id="energy"></div></div>
+          </div>
+          <button id="action">Start match</button>
+          <div>
+            <div class="between">
+              <small>BLUE HEALTH</small><b id="hp">100</b>
+            </div>
+            <div class="bar"><div id="health"></div></div>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <span
+          ><button id="pause" disabled>Pause</button>
+          <button id="exit" disabled>Exit match</button></span
+        ><span id="files"></span>
+      </footer>
+    </main>
+    <script type="module">
+      const el = (id) => document.getElementById(id);
+      for (let i = -24; i <= 24; i++)
+        el("grid").innerHTML +=
+          '<path d="M500 266L' + (500 + i * 100) + ' 510"/>';
+      for (let i = 0; i < 12; i++)
+        el("grid").innerHTML += '<path d="M0 ' + (266 + 2 * i * i) + 'h1000"/>';
+      let players = [],
+        state,
+        starting = false,
+        lock = 0,
+        round = 0;
+      const message = (text) => (el("message").textContent = text);
+      function render(s) {
+        state = s;
+        const live = s.phase === "IN_PROGRESS",
+          done = s.phase === "COMPLETED";
+        el("label").textContent = "ROOM  /  " + s.code;
+        el("time").textContent =
+          String(Math.floor(s.remaining / 60)).padStart(2, "0") +
+          ":" +
+          String(s.remaining % 60).padStart(2, "0");
+        el("red").textContent = s.red;
+        el("blue").textContent = s.blue;
+        const [a, b] = s.players;
+        if (live || done) {
+          el("hp").textContent = b.health;
+          el("health").style.width = b.health + "%";
+          el("units").textContent = a.energy;
+          el("energy").style.width = a.energy * 10 + "%";
+        }
+        el("core").style.opacity = done ? 0.25 : 1;
+        el("pause").disabled = !live;
+        el("pause").textContent = s.paused ? "Resume" : "Pause";
+        el("action").disabled =
+          (!live && !done) || s.paused || Date.now() < lock;
+        el("action").textContent = done
+          ? "Play again"
+          : live
+            ? "Tag target"
+            : "Connecting…";
+        message(
+          done
+            ? (s.winner === "DRAW" ? "Draw" : s.winner + " wins") +
+                "  ·  " +
+                a.tags +
+                " tags"
+            : s.paused
+              ? "Arena paused"
+              : live
+                ? "Connected  ·  " + a.tags + " of 4 tags"
+                : s.phase === "COUNTDOWN"
+                  ? "Starts in " + s.remaining
+                  : "Connecting guests…",
+        );
+      }
+      function close() {
+        round++;
+        for (const p of players) {
+          clearInterval(p.timer);
+          p.socket.close();
+        }
+        players = [];
+        state = null;
+      }
+      async function connect(id) {
+        const res = await fetch("/api/v1/auth/guest", { method: "POST" });
+        if (!res.ok) throw Error("Could not start guest session");
+        const { accessToken } = await res.json();
+        if (id !== round) throw Error("Exited");
+        const socket = new WebSocket(
+          (location.protocol === "https:" ? "wss://" : "ws://") +
+            location.host +
+            "/ws/v1",
+        );
+        const p = { socket, seq: 0, pending: new Map() };
+        players.push(p);
+        p.send = (type, fields = {}) =>
+          new Promise((resolve, reject) => {
+            const eventId = crypto
+              .getRandomValues(new Uint32Array(4))
+              .join("-");
+            const timeout = setTimeout(
+              () => reject(Error("No reply. Try again.")),
+              7000,
+            );
+            p.pending.set(eventId, (event) => {
+              clearTimeout(timeout);
+              p.pending.delete(eventId);
+              event.error ? reject(Error(event.error)) : resolve(event);
+            });
+            socket.send(
+              JSON.stringify({
+                type,
+                version: 1,
+                seq: ++p.seq,
+                eventId,
+                matchId: p.match,
+                ...fields,
+              }),
+            );
+          });
+        socket.onmessage = (e) => {
+          if (id !== round) return;
+          const event = JSON.parse(e.data);
+          if (event.snapshot) {
+            p.match = event.matchId;
+            if (players[0] === p) render(event.snapshot);
+          }
+          p.pending.get(event.replyTo)?.(event);
+          if (event.type === "TAG_ACCEPTED")
+            el("core").animate(
+              [{ filter: "brightness(3)" }, { filter: "brightness(1)" }],
+              240,
+            );
+        };
+        socket.onclose = () => {
+          if (id === round && state?.phase !== "COMPLETED")
+            fail("Disconnected. Start a new match.");
+        };
+        await new Promise((resolve, reject) => {
+          socket.onopen = resolve;
+          socket.onerror = () => reject(Error("Socket unavailable"));
+        });
+        await p.send("AUTHENTICATE", { token: accessToken });
+        p.timer = setInterval(() => p.send("HEARTBEAT").catch(() => {}), 8000);
+        return p;
+      }
+      function fail(reason) {
+        close();
+        starting = false;
+        message(reason);
+        el("action").disabled = false;
+        el("action").textContent = "Try again";
+        el("pause").disabled = true;
+      }
+      el("action").onclick = async () => {
+        if (starting || Date.now() < lock) return;
+        if (state?.phase === "IN_PROGRESS") {
+          lock = Date.now() + 380;
+          el("action").disabled = true;
+          try {
+            await players[0].send("TAG_REQUEST", {
+              marker: state.players[1].marker,
+            });
+          } catch (e) {
+            message(e.message);
+          }
+          return;
+        }
+        close();
+        starting = true;
+        el("exit").disabled = false;
+        el("action").disabled = true;
+        message("Connecting guests…");
+        const id = round;
+        try {
+          const host = await connect(id),
+            guest = await connect(id);
+          const room = await host.send("LOBBY_CREATE", {
+            settings: { limit: 1, capacity: 2, seconds: 60 },
+          });
+          await guest.send("LOBBY_JOIN", { code: room.snapshot.code });
+          for (const p of players)
+            await p.send("PLAYER_READY", {
+              ready: true,
+              consent: true,
+              arenaSafe: true,
+            });
+          await host.send("MATCH_START");
+          starting = false;
+        } catch (e) {
+          if (id === round) fail(e.message);
+        }
+      };
+      el("pause").onclick = () =>
+        players[0]
+          .send(state.paused ? "RESUME" : "PAUSE")
+          .catch((e) => message(e.message));
+      el("exit").onclick = () => {
+        close();
+        location.reload();
+      };
+      window.onpagehide = close;
+    </script>
+  </body>
+</html>

@@ -1,3 +1,5 @@
+using OpenTelemetry.Trace;
+using OpenTelemetry.Resources;
 using Strike.Api;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -11,7 +13,7 @@ if (args is ["probe"])
 }
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Logging.ClearProviders().AddJsonConsole();
+builder.Logging.ClearProviders().AddJsonConsole().AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 var config = builder.Configuration;
 builder.WebHost.ConfigureKestrel(k =>
 {
@@ -27,6 +29,9 @@ var connection = new NpgsqlConnectionStringBuilder
 builder.Services.AddDbContext<Database>(o => o.UseNpgsql(connection.ConnectionString));
 builder.Services.AddSecurity();
 builder.Services.AddGrpc();
+if (!string.IsNullOrWhiteSpace(config["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+    builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("strike-api"))
+        .WithTracing(t => t.AddAspNetCoreInstrumentation().AddOtlpExporter());
 builder.Services.AddHttpClient("game", c => { c.BaseAddress = new Uri(config["GAME_HTTP"] ?? "http://game:5012"); c.Timeout = TimeSpan.FromSeconds(2); });
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();

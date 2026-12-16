@@ -1,0 +1,228 @@
+@import "tailwindcss";
+:root {
+  font-family: "Space Grotesk Variable", sans-serif;
+  color: #f5f7fa;
+  background: #070b12;
+  color-scheme: dark;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  filter: brightness(1.18);
+}
+:focus-visible {
+  outline: 2px solid #5cd5ff;
+  outline-offset: 4px;
+}
+.login {
+  display: grid;
+  min-height: 100svh;
+  grid-template-columns: minmax(450px, 0.94fr) 1.06fr;
+}
+.login section {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6vh 12%;
+}
+.brand {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  font-style: italic;
+}
+.brand svg {
+  color: #00a8ff;
+}
+form {
+  width: min(100%, 390px);
+  margin: 60px auto 36px;
+}
+.eyebrow,
+code {
+  font:
+    12px "IBM Plex Mono",
+    monospace;
+  color: #56c9ff;
+  letter-spacing: 1.6px;
+}
+h1 {
+  font-size: clamp(38px, 4vw, 58px);
+  letter-spacing: -0.055em;
+  line-height: 1.12;
+  font-weight: 650;
+  margin: 20px 0 10px;
+}
+p,
+footer {
+  color: #a0afc1;
+}
+footer {
+  font-size: 13px;
+}
+label {
+  display: block;
+  margin: 22px 0 9px;
+  font-size: 15px;
+  font-weight: 550;
+}
+form p {
+  margin-bottom: 37px;
+}
+input {
+  width: 100%;
+  padding: 14px 16px;
+  background: #0d1521;
+  border: 1px solid #2b394c;
+  border-radius: 7px;
+}
+.eye {
+  position: absolute;
+  right: 0;
+  padding: 17px;
+  color: #a6bacf;
+}
+.primary {
+  font-weight: 700;
+  background: #00a8ff;
+  color: #02121f;
+  width: 100%;
+  border-radius: 7px;
+  margin-top: 32px;
+  padding: 16px 20px;
+}
+.error {
+  color: #ff8793;
+  font-size: 14px;
+  margin-top: 12px;
+  min-height: 20px;
+}
+.field {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at 55% 43%,
+    #00479c 0%,
+    #041d49 54%,
+    #031332 95%
+  );
+}
+.field:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(#61afff13 1px, transparent 1px),
+    linear-gradient(90deg, #61afff13 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+.field > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(
+    transparent 10%,
+    black 33%,
+    black 65%,
+    transparent 84%
+  );
+}
+.field .eyebrow {
+  position: absolute;
+  top: 7%;
+  left: 9%;
+  color: #b6e7ff;
+}
+.field .eyebrow span {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #41d9ff;
+  margin-right: 6px;
+}
+.fieldcopy {
+  position: absolute;
+  left: 9%;
+  bottom: 9%;
+  font-size: clamp(30px, 3.7vw, 70px);
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+}
+.console header,
+.console main {
+  max-width: 1210px;
+  margin: auto;
+  padding: 28px 5%;
+}
+.console main {
+  padding-top: 0;
+}
+nav {
+  border-bottom: 1px solid #293448;
+  color: #a0afc1;
+}
+nav button {
+  padding: 14px 0;
+}
+nav button[aria-pressed="true"] {
+  border-bottom: 2px solid #00a8ff;
+  color: white;
+}
+.console h1 {
+  font-size: 40px;
+  margin: 40px 0 28px;
+}
+article {
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid #202e41;
+  background: linear-gradient(120deg, #111d2e, #0e1623);
+  border-radius: 12px;
+}
+.grid article strong {
+  display: block;
+  font-size: 38px;
+  margin-top: 18px;
+}
+h2 {
+  font-size: 21px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+  border-top: 1px solid #263448;
+  gap: 14px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.row button {
+  color: #62cbff;
+}
+.row span {
+  color: #becde0;
+  font-size: 14px;
+}
+@media (max-width: 800px) {
+  .login {
+    grid-template-columns: 1fr;
+  }
+  .field {
+    display: none;
+  }
+  .login section {
+    padding: 36px 8%;
+  }
+  .login .brand,
+  footer {
+    margin: auto;
+  }
+  .login section {
+    background: radial-gradient(ellipse at top, #082745, transparent 42%);
+  }
+}

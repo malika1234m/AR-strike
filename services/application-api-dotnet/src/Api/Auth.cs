@@ -38,8 +38,9 @@ public static class Auth
                     var uid = ctx.Principal!.Id();
                     var family = Guid.Parse(ctx.Principal!.FindFirst("sid")!.Value);
                     var role = ctx.Principal!.FindFirst("role")!.Value;
-                    if (!await db.Users.AnyAsync(u => u.Id == uid && !u.Suspended && u.Role == role) ||
-                        !await db.RefreshTokens.AnyAsync(s => s.Family == family && s.UserId == uid && !s.Used && s.Expires > DateTime.UtcNow))
+                    if (!await db.Users.AnyAsync(u => u.Id == uid && !u.Suspended && u.Role == role &&
+                        db.RefreshTokens.Any(s => s.Family == family && s.UserId == u.Id && !s.Used && s.Expires > DateTime.UtcNow),
+                        ctx.HttpContext.RequestAborted))
                         ctx.Fail("Inactive session");
                 }
             };
@@ -50,12 +51,13 @@ public static class Auth
             options.RejectionStatusCode = 429;
             options.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
                 http.Connection.RemoteIpAddress?.ToString() ?? "local",
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = 45, Window = TimeSpan.FromMinutes(1) }));
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = int.TryParse(Environment.GetEnvironmentVariable("AUTH_PER_MINUTE"), out var n) ? Math.Clamp(n, 1, 2000) : 45, Window = TimeSpan.FromMinutes(1) }));
         });
     }
 
     public static void MapAuth(this WebApplication app)
     {
+        app.MapGet("/api/v1/session", () => Results.NoContent()).RequireAuthorization();
         var auth = app.MapGroup("/api/v1/auth").RequireRateLimiting("auth");
         auth.MapPost("/guest", (Database db, Keys keys) =>
         {

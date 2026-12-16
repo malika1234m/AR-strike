@@ -77,7 +77,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var peer *lobby.Peer
 	var actor *lobby.Actor
 	var expires, window, lastLease time.Time
-	var leaseKey, leaseID string
+	var leaseKey, leaseID, access string
+	var lastCheck time.Time
 	budget := 0
 	timeout := 5 * time.Second
 	for {
@@ -125,6 +126,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			defer g.Hub.Metrics.Online.Add(-1)
 			lastLease = now
 			expires = claims.ExpiresAt.Time
+			access = c.Token
+			lastCheck = now
 			timeout = 25 * time.Second
 			peer = &lobby.Peer{ID: claims.Subject, Name: claims.Name, Done: ctx.Done(), Send: send, Close: cancel}
 			send(&pb.Event{Type: c.Type, PlayerId: peer.ID, ReplyTo: c.EventId})
@@ -132,6 +135,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if !now.Before(expires) {
 			return
+		}
+		if now.Sub(lastCheck) > time.Minute {
+			if !g.active(ctx, access) {
+				return
+			}
+			lastCheck = now
 		}
 		if now.Sub(lastLease) > 10*time.Second {
 			if renew.Run(ctx, g.Cache, []string{leaseKey}, leaseID).Val() != int64(1) {
@@ -175,7 +184,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (g *Gateway) active(ctx context.Context, token string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "GET", g.API+"/api/v1/players/me", nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", g.API+"/api/v1/session", nil)
 	if err != nil {
 		return false
 	}
@@ -185,5 +194,5 @@ func (g *Gateway) active(ctx context.Context, token string) bool {
 		return false
 	}
 	resp.Body.Close()
-	return resp.StatusCode == 200
+	return resp.StatusCode == http.StatusNoContent
 }

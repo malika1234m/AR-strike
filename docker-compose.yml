@@ -35,6 +35,10 @@ services:
       context: .
       dockerfile: services/application-api-dotnet/Dockerfile
     volumes: [dbkey:/db:ro, authkeys:/auth:ro]
+    environment:
+      NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1},api,game,redis,postgres"
+      no_proxy: "${no_proxy:-localhost,127.0.0.1},api,game,redis,postgres"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     depends_on:
       postgres: {condition: service_healthy}
     healthcheck:
@@ -48,16 +52,63 @@ services:
       redis: {condition: service_healthy}
       api: {condition: service_healthy}
     environment:
+      NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1},api,game,redis,postgres"
+      no_proxy: "${no_proxy:-localhost,127.0.0.1},api,game,redis,postgres"
       SNAPSHOT_MS: ${SNAPSHOT_MS:-250}
       INSTANCE_ID: ${INSTANCE_ID:-arena-1}
     healthcheck:
       <<: *probe
       test: ["CMD","/server","probe"]
+  admin:
+    build: apps/admin-dashboard
+    healthcheck:
+      <<: *probe
+      test: [CMD, wget, -Y, "off", -qO-, http://127.0.0.1:8080/]
+  nginx:
+    image: nginxinc/nginx-unprivileged:1.28-alpine
+    depends_on:
+      game: {condition: service_healthy}
+      admin: {condition: service_healthy}
+    ports: ["127.0.0.1:${EDGE_PORT:-8088}:8080"]
+    networks: [default, edge]
+    volumes: [./infrastructure/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro]
+    healthcheck:
+      <<: *probe
+      test: [CMD, wget, -Y, "off", -qO-, http://127.0.0.1:8080/health/ready]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+    healthcheck:
+      <<: *probe
+      test: [CMD, wget, -Y, "off", -qO-, http://127.0.0.1:9090/-/ready]
+  grafana:
+    image: grafana/grafana:12.3.1
+    profiles: [monitoring]
+    networks: [default, edge]
+    ports: ["127.0.0.1:3030:3000"]
+    depends_on:
+      prometheus: {condition: service_healthy}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: ${DISABLE_GRAFANA_ADMIN:-true}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infrastructure/monitoring/datasource.yml:/etc/grafana/provisioning/datasources/arena.yml:ro
+      - dashboard:/var/lib/grafana
+    healthcheck:
+      <<: *probe
+      test: [CMD, wget, -Y, "off", -qO-, http://127.0.0.1:3000/api/health]
 volumes:
+  dashboard:
+  metrics:
   pgdata:
   cache:
   dbkey:
   authkeys:
 networks:
+  edge:
   default:
     internal: true

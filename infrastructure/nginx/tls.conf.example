@@ -1,0 +1,20 @@
+# Host Nginx, outside Compose. Supply DNS and trusted certificates before use.
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  '' close;
+}
+server {
+  listen 443 ssl;
+  server_name arena.example.org;
+  ssl_certificate /etc/ar-strike/fullchain.pem;
+  ssl_certificate_key /etc/ar-strike/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  add_header Strict-Transport-Security "max-age=15552000" always;
+  location / {
+    proxy_pass http://127.0.0.1:8088;
+    proxy_set_header Host $http_host;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+  }
+}
