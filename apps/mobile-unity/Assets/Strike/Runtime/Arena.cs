@@ -15,7 +15,7 @@ namespace Strike.Mobile
         Session session;
         JObject state;
         JToken self;
-        string screen = "Sign in", username = "", password = "", code = "", notice = "", detail = "";
+        string screen = "Sign in", username = "", password = "", code = "", notice = "";
         bool consent, safe, busy, localPause, simulation = true, haptic = true;
         float ping, sent, pulse, started;
         int capacity = 8, seconds = 600, score = 30, practice;
@@ -79,6 +79,7 @@ namespace Strike.Mobile
             session.Lost += reason => { screen = "Offline"; notice = reason; StopCamera(); };
             await session.Login(mode, username, password);
             password = "";
+            await Preferences();
         });
         void Receive(JObject evt)
         {
@@ -106,7 +107,7 @@ namespace Strike.Mobile
             StopCamera();
             session?.Dispose();
             session = null; state = null; self = null;
-            localPause = safe = consent = busy = false;
+            localPause = safe = consent = busy = false; page = null; avatar = "orbit";
             screen = "Sign in"; notice = password = code = "";
         }
         void Update()
@@ -128,7 +129,7 @@ namespace Strike.Mobile
         void Inspect(string title, string path) => Run(async () =>
         {
             var data = await session.Rest(path);
-            detail = data.ToString();
+            page = data; scroll = Vector2.zero;
             screen = title;
         });
 
@@ -147,7 +148,7 @@ namespace Strike.Mobile
             var color=tint??panel;
             Box(x,y,w,48,color); Box(x,y,3,48,tint.HasValue?Color.white:blue);
             var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=16,fontStyle=FontStyle.Bold};
-            style.normal.textColor=tint.HasValue?ink:Color.white;
+            style.normal.textColor=tint.HasValue && color!=panel?ink:Color.white;
             return GUI.Button(new Rect(x,y,w,48),label,style);
         }
         string Field(string value,float y,string label,bool hidden=false)
@@ -172,6 +173,7 @@ namespace Strike.Mobile
                 Text("Enter the arena",24,122,350,34);
                 username=Field(username,216,"USERNAME");
                 password=Field(password,300,"PASSWORD");
+                Text("Registration requires 12–128 characters.",24,365,352,13);
                 if (Button("Sign in",398,24,168,blue)) Login("login");
                 if (Button("Register",398,208,168)) Login("register");
                 if (Button("Continue as guest",468)) Login("guest");
@@ -215,15 +217,8 @@ namespace Strike.Mobile
                         Text($"VIRTUAL TARGETS    {practice}",24,165);
                         if(Button("TAG",270+practice*79%260,50+practice*113%200,90,mint)){practice++;Confirm();}
                         break;
-                    case "Settings":
-                        if(Button(simulation?"Simulation on":"Camera mode",190)) simulation=!simulation;
-                        if(Button(haptic?"Vibration on":"Vibration off",255)) haptic=!haptic;
-                        break;
-                    default:
-                        scroll=GUI.BeginScrollView(new Rect(24,155,352,480),scroll,new Rect(0,0,330,detail.Length*2+500));
-                        GUI.skin.label.fontSize=16;
-                        GUI.Label(new Rect(0,0,330,detail.Length*2+500),detail);
-                        GUI.EndScrollView();break;
+                    case "Settings": Settings(); break;
+                    default: PlayerPage(); break;
                 }
                 if(Button("Back",670)) screen=session==null?"Sign in":"Home";
             }
