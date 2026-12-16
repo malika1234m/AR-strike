@@ -1,0 +1,10 @@
+	github.com/malika1234m/AR-strike/services/game-server-go/cmd/server		coverage: 0.0% of statements
+	github.com/malika1234m/AR-strike/services/game-server-go/internal/config		coverage: 0.0% of statements
+ok  	github.com/malika1234m/AR-strike/services/game-server-go/internal/lobby	1.047s	coverage: 41.3% of statements
+ok  	github.com/malika1234m/AR-strike/services/game-server-go/internal/match	1.047s	coverage: 80.8% of statements
+	github.com/malika1234m/AR-strike/services/game-server-go/internal/player		coverage: 0.0% of statements
+	github.com/malika1234m/AR-strike/services/game-server-go/internal/results		coverage: 0.0% of statements
+	github.com/malika1234m/AR-strike/services/game-server-go/internal/telemetry		coverage: 0.0% of statements
+	github.com/malika1234m/AR-strike/services/game-server-go/internal/transport		coverage: 0.0% of statements
+	github.com/malika1234m/AR-strike/services/game-server-go/internal/validation		coverage: 0.0% of statements
+	github.com/malika1234m/AR-strike/services/game-server-go/internal/wire		coverage: 0.0% of statements

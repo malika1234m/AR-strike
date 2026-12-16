@@ -6,9 +6,9 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791)
 ![Redis](https://img.shields.io/badge/Redis-7-cc3333)
 
-AR Strike is a private, unranked Team Deathmatch game for supervised recreational arenas. The Go server decides the outcome of each virtual tag. The Unity client reads temporary badges locally and sends only game events. Two simulated players can complete a match without a camera.
+AR Strike is a private, unranked game with Team Deathmatch, Medic and Energy Hunt for supervised recreational arenas. The Go server decides the outcome of each virtual tag. The Unity client reads temporary badges locally and sends only game events. Two simulated players can complete a match without a camera.
 
-**Status** — Tested multiplayer MVP. The Unity scene, mobile builds and physical AR experience still require device verification. See [progress and limitations](docs/PROGRESS.md) before organizing a session.
+**Status** — Development alpha. The Unity scene, mobile builds and physical AR experience still require device verification. See [progress and limitations](docs/audits/FINAL_SYSTEM_AUDIT.md) before organizing a session.
 
 ![Two simulated guests in a live match through the browser playtest](docs/media/playtest.png)
 
@@ -37,7 +37,7 @@ Open [the arena](http://127.0.0.1:3000). Choose **Start match**. Two guest clien
 | PostgreSQL and Redis | Private Compose network and named volumes |
 | Prometheus, Grafana and OTLP | [Optional monitoring](docs/OPERATIONS.md) |
 
-`make up` starts Compose in the background. `make integration` runs account tests, two Node participants and two copies of the portable Unity client against the gateway. Install the .NET 10 SDK for the last test. [Development and testing](docs/DEVELOPMENT.md) covers native builds and the test database. The clean multi-stage image build has not been verified in the original cloud workspace. [Progress](docs/PROGRESS.md) records the runtime verification method.
+`make up` starts Compose in the background. `make integration` runs account tests, two Node participants and two copies of the portable Unity client against the gateway. Install the .NET 10 SDK for the last test. [Development and testing](docs/DEVELOPMENT.md) covers native builds and the test database. The clean multi-stage image build has not been verified in the original cloud workspace. [Progress](docs/audits/FINAL_SYSTEM_AUDIT.md) records the runtime verification method.
 
 ## How the game fits together
 
@@ -47,7 +47,7 @@ The mobile client owns camera permissions, badge observation, controls and prese
 
 Use only with consenting participants, walk in a clear controlled area and stop when conditions change. Exit is always available. Marker observations can be fabricated. Keep competitive ranking disabled.
 
-- [Architecture and sequence diagram](docs/ARCHITECTURE.md) · [API, protocol, lifecycle and schema](docs/PROTOCOL.md)
-- [Unity and badges](docs/MOBILE.md) · [Load observations](docs/PERFORMANCE.md)
+- [Architecture and sequence diagram](docs/ARCHITECTURE.md) · [API, protocol, lifecycle and schema](docs/NETWORK_PROTOCOL.md)
+- [Unity and badges](docs/MOBILE.md) · [Load observations](docs/PERFORMANCE_REPORT.md)
 - [Operations, security, deployment and recovery](docs/OPERATIONS.md) · [Cost assumptions](docs/COSTS.md)
-- [Roadmap](docs/ROADMAP.md) · [Decisions](docs/adr) · [Verification tracker](docs/PROGRESS.md)
+- [Roadmap](docs/ROADMAP.md) · [Decisions](docs/adr) · [Verification tracker](docs/ENGINEERING_PROGRESS.md)

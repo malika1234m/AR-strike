@@ -98,3 +98,5 @@ erDiagram
 ```
 
 AuditLogs stores opaque actor and subject IDs independently so account deletion cannot silently remove moderation history. Expiry and retention are covered in [operations](OPERATIONS.md).
+
+See [current wire additions](NETWORK_PROTOCOL.md) and [HTTP supplement](API_DOCUMENTATION.md) for Medic, Energy Hunt, COLLECT, reauthentication, QR generation, mutual friend relationships and audit pagination. The initial schema diagram predates ArenaSocial.

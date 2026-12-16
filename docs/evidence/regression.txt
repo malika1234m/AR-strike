@@ -1,0 +1,35 @@
+Native integration and portable clients, Go 1.26.12
+port 5011 200
+port 5012 200
+PASS · validation, registration, role boundaries, profile settings, rotation, reuse, logout, deletion
+PASS · concurrent logout and rotation leave no active session
+PASS · malformed and full rooms, team changes, private QR and mutual presence
+PASS · two distinct guests, shared room, balanced teams, consent and readiness
+PASS · host checks, countdown, pause, reconnect, respawn, shield, delayed duplicate and RED victory
+PASS · authenticated gRPC completion, SQL history, XP, accuracy and achievements
+PASS · mobile access renewal on the existing socket
+PASS · two portable Unity C# clients started a live match and confirmed a tag
+PASS · all 1,024 synthetic rotated badge IDs and empty-roster rejection
+PASS · client gating, invalid markers and deterministic provider
+After readiness fix
+PASS · test PostgreSQL interruption returned 503 and readiness recovered
+PASS · test Redis interruption returned 503 and readiness recovered
+API xUnit
+Passed!  - Failed:     0, Passed:     4, Skipped:     0, Total:     4, Duration: 10 s - Strike.Tests.dll (net10.0)
+Admin dashboard and browser smoke
+ℹ pass 2
+ℹ fail 0
+✓ built in 13.67s
+found 0 vulnerabilities
+PASS · admin login, operations, accounts, mobile width, reports, sign out
+Unity C# syntax and .NET portable compilation
+12 source files parsed for 3 symbol sets.
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+govulncheck
+No vulnerabilities found.
+NuGet audit
+The given project `Strike` has no vulnerable packages given the current sources.
+PostgreSQL restore, number of matches in isolated copy
+1

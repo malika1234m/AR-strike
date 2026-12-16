@@ -13,7 +13,7 @@ The portable client and badge tests run under .NET. Unity import, device permiss
 
 ## Badges and permissions
 
-The server assigns a session marker and ensures the ten-bit visual alias is unique among room members. Its first four hex characters masked with 1023 select the ArUco Original ID. Tap the lobby badge to export a 540 × 540 PNG in Application.persistentDataPath. Retrieve from app storage in a development build. Print without cropping the white margin or show on a second display. Each participant displays only their own badge. Discard the print after the room closes. Invite copies an arstrike://join/ROOMCODE link. A code can always be entered manually. In-app QR scanning of invitations is not included.
+The server assigns a session marker and ensures the ten-bit visual alias is unique among room members. Its first four hex characters masked with 1023 select the ArUco Original ID. Tap the lobby badge to export a 540 × 540 PNG in Application.persistentDataPath. Retrieve from app storage in a development build. Print without cropping the white margin or show on a second display. Each participant displays only their own badge. Discard the print after the room closes. Invite displays a QR code and can share an arstrike://join/ROOMCODE link. A code can always be entered manually. In-app QR scanning of invitations is not included.
 
 Select AR camera before readying. Ask for permission only while in a controlled private arena. Walk, keep paths clear, avoid roads, stairs and obstacles, stop immediately when unsafe and use Exit. Only opt-in participants may play. Pause all freezes the match. Personal pause stops the camera locally while time continues for others. AR is unnecessary for offline practice.
 

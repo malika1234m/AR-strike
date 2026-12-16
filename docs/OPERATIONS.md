@@ -59,3 +59,7 @@ The checks workflow verifies builds, tests, audits and image scans. Configure a 
 - **Room cannot start** — require both teams, a size difference no greater than one, all connected and ready, and the current host. A change to settings clears readiness.
 - **Registry certificate failure** — use a trusted builder or mount your organization’s CA as a temporary BuildKit secret. Never commit it or disable TLS verification. VFS storage may duplicate entire SDK layers. Use native development or a larger builder.
 - **Blank camera** — check OS permission, foreground state, XR loader, AR background renderer and grayscale support. Keep play in simulation while diagnosing.
+
+## Alpha observability changes
+
+The monitoring profile now scrapes game and API counters and loads strike.yml. Inspect strike_result_queue, strike_store_failures_total, strike_redis_up, strike_api_errors_total and strike_reconnections_total. Check the current alert in the Prometheus rules view before routing notifications. Configure external receivers separately. See [deployment gates](DEPLOYMENT_GUIDE.md) for rollout and internal security requirements.
