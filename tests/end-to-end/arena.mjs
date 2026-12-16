@@ -75,6 +75,21 @@ try {
   assert.equal(host.state().winner, 'RED')
   assert.equal(host.state().red, 1)
   console.log('PASS · host checks, countdown, pause, reconnect, four tags and RED victory')
+  const headers = { Authorization: 'Bearer ' + a.accessToken }
+  let history = []
+  for (let i=0; i<40 && !history.length; i++) {
+    await delay(250)
+    history = await api('matches/history', {headers})
+  }
+  assert.equal(history[0]?.id, room.matchId)
+  assert.equal(history[0].xp, 74)
+  const me = await api('players/me', {headers})
+  assert.equal(me.stats.wins, 1)
+  assert.equal(me.accuracy, 1)
+  assert.equal((await api('achievements', {headers})).filter(x=>x.unlocked).length, 2)
+  await api('matches/'+room.matchId, {headers})
+  await api('leaderboards?season=1', {headers})
+  console.log('PASS · authenticated gRPC completion, SQL history, XP, accuracy and achievements')
 } finally {
   host.close()
   guest.close()

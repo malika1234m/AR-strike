@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base32"
+	"github.com/malika1234m/AR-strike/services/game-server-go/internal/telemetry"
 	"sync"
 	"time"
 
@@ -51,6 +52,8 @@ func (a *Actor) Do(ctx context.Context, p *Peer, c *pb.Command) bool {
 }
 
 type Hub struct {
+	Metrics  telemetry.Metrics
+	Results  chan *pb.Result
 	ctx      context.Context
 	cache    *redis.Client
 	node     string
@@ -60,7 +63,7 @@ type Hub struct {
 }
 
 func New(ctx context.Context, cache *redis.Client, node string, interval time.Duration) *Hub {
-	return &Hub{ctx: ctx, cache: cache, node: node, interval: interval, rooms: map[string]*Actor{}}
+	return &Hub{Results: make(chan *pb.Result, 1024), ctx: ctx, cache: cache, node: node, interval: interval, rooms: map[string]*Actor{}}
 }
 func (h *Hub) Find(ctx context.Context, c *pb.Command) (*Actor, string) {
 	if c.Type != pb.Kind_LOBBY_CREATE {
@@ -102,6 +105,7 @@ func (h *Hub) Find(ctx context.Context, c *pb.Command) (*Actor, string) {
 func (h *Hub) run(a *Actor, r *match.Room) {
 	peers := map[string]*Peer{}
 	defer func() {
+		h.Metrics.Drop(r.ID)
 		close(a.done)
 		for _, p := range peers {
 			p.Close()
@@ -113,7 +117,16 @@ func (h *Hub) run(a *Actor, r *match.Room) {
 	}()
 	tick := time.NewTicker(h.interval)
 	defer tick.Stop()
+	published := false
 	broadcast := func(reply string) {
+		h.Metrics.Put(r.ID, len(peers), r.State)
+		if !published && r.State.Phase == match.Completed {
+			select {
+			case h.Results <- r.Result():
+				published = true
+			default:
+			}
+		}
 		for _, p := range peers {
 			kind := pb.Kind_MATCH_STATE
 			if r.State.Phase == match.Completed {
@@ -182,6 +195,7 @@ func (h *Hub) run(a *Actor, r *match.Room) {
 				}
 				broadcast(c.EventId)
 			}
+			h.Metrics.Record(now, problem != "")
 			req.Ack <- problem == ""
 		}
 	}

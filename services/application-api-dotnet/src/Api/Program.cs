@@ -26,6 +26,8 @@ var connection = new NpgsqlConnectionStringBuilder
 };
 builder.Services.AddDbContext<Database>(o => o.UseNpgsql(connection.ConnectionString));
 builder.Services.AddSecurity();
+builder.Services.AddGrpc();
+builder.Services.AddHttpClient("game", c => { c.BaseAddress = new Uri(config["GAME_HTTP"] ?? "http://game:5012"); c.Timeout = TimeSpan.FromSeconds(2); });
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 var app = builder.Build();
@@ -38,6 +40,8 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuth();
+app.MapPlayers();
+app.MapGrpcService<ResultService>();
 app.MapOpenApi();
 app.MapGet("/health/live", () => Results.Ok());
 app.MapGet("/health/ready", async (Database db, CancellationToken ct) =>

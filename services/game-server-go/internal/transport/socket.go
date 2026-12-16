@@ -18,6 +18,7 @@ import (
 type Gateway struct {
 	Root  context.Context
 	Hub   *lobby.Hub
+	API   string
 	Key   []byte
 	Cache *redis.Client
 }
@@ -104,7 +105,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail := func(reason string) { send(&pb.Event{Type: pb.Kind_ERROR, ReplyTo: c.EventId, Error: reason}) }
 		if peer == nil {
 			claims, ok := validation.Verify(c.Token, g.Key)
-			if c.Type != pb.Kind_AUTHENTICATE || !ok {
+			if c.Type != pb.Kind_AUTHENTICATE || !ok || !g.active(ctx, c.Token) {
 				fail("invalid_session")
 				continue
 			}
@@ -120,6 +121,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				defer done()
 				release.Run(cleanup, g.Cache, []string{leaseKey}, leaseID)
 			}()
+			g.Hub.Metrics.Online.Add(1)
+			defer g.Hub.Metrics.Online.Add(-1)
 			lastLease = now
 			expires = claims.ExpiresAt.Time
 			timeout = 25 * time.Second
@@ -167,4 +170,20 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+func (g *Gateway) active(ctx context.Context, token string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", g.API+"/api/v1/players/me", nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == 200
 }

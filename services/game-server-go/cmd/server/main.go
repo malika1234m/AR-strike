@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/malika1234m/AR-strike/services/game-server-go/internal/results"
 	"log/slog"
 	"net/http"
 	"os"
@@ -32,7 +33,10 @@ func main() {
 	defer cache.Close()
 	mux := http.NewServeMux()
 	hub := lobby.New(ctx, cache, config.Value("INSTANCE_ID", "arena-1"), config.Interval())
-	mux.Handle("GET /ws/v1", &transport.Gateway{Root: ctx, Hub: hub, Key: []byte(config.Secret("JWT_KEY", "/auth/jwt")), Cache: cache})
+	go results.Run(ctx, cache, config.Value("INSTANCE_ID", "arena-1"), config.Value("RPC_ADDR", "api:5010"), config.Secret("RPC_KEY", "/auth/rpc"), hub.Results)
+	mux.HandleFunc("GET /metrics", hub.Metrics.Prometheus)
+	mux.HandleFunc("GET /internal/live", hub.Metrics.Live)
+	mux.Handle("GET /ws/v1", &transport.Gateway{API: config.Value("API", "http://api:5011"), Root: ctx, Hub: hub, Key: []byte(config.Secret("JWT_KEY", "/auth/jwt")), Cache: cache})
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		c, cancel := context.WithTimeout(r.Context(), time.Second)
