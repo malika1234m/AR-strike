@@ -16,7 +16,9 @@ namespace Strike.Mobile
         readonly IPlayerDetectionService detector = new BadgeDetector();
         bool requesting, denied;
         string tracking, detected, badgeKey;
-        float nextFrame;
+        float nextFrame,deadline;
+        Coroutine setup;
+        byte[] grayscale;
         Texture2D badge;
         bool CameraReady => cameraFeed != null && cameraFeed.enabled && ARSession.state == ARSessionState.SessionTracking;
 
@@ -33,8 +35,8 @@ namespace Strike.Mobile
                     badge.SetPixel(x,8-y,BadgeDetector.White(n,x-1,y-1)?Color.white:Color.black);
                 badge.Apply();
             }
-            GUI.DrawTexture(new Rect(268,416,108,108),badge);
-            if(GUI.Button(new Rect(268,416,108,108),"",GUIStyle.none))
+            GUI.DrawTexture(new Rect(143,237,114,114),badge);
+            if(GUI.Button(new Rect(143,237,114,114),"",GUIStyle.none))
             {
                 var print = new Texture2D(540,540,TextureFormat.RGB24,false);
                 for(int y=0;y<540;y++)
@@ -74,12 +76,14 @@ namespace Strike.Mobile
 #endif
             requesting=false;
             if(denied){tracking="Camera denied. Choose simulation.";yield break;}
-            if(!Live||simulation||!Application.isFocused)return;
-            ar.enabled=true;cameraFeed.enabled=true;background.enabled=true;
+            if(!Active||simulation||!Application.isFocused)return;
+            deadline=Time.unscaledTime+12; ar.enabled=true;cameraFeed.enabled=true;background.enabled=true;
         }
 
         void StopCamera()
         {
+            if(requesting && setup!=null)StopCoroutine(setup);
+            requesting=false;setup=null;
             detected=null;
             if(background)background.enabled=false;
             if(cameraFeed)cameraFeed.enabled=false;
@@ -90,15 +94,20 @@ namespace Strike.Mobile
         {
             if(!Application.isFocused){StopCamera();return;}
             if(!ar||!cameraFeed||!background){tracking="Camera unavailable. Choose simulation.";return;}
+            if((requesting||cameraFeed.enabled&&!CameraReady)&&Time.unscaledTime>deadline)
+            {
+                StopCamera();denied=true;tracking="AR timed out. Retry or simulate.";return;
+            }
             if(!cameraFeed.enabled)
             {
-                if(!requesting && !denied)StartCoroutine(EnableCamera());
+                if(!requesting && !denied){deadline=Time.unscaledTime+30;setup=StartCoroutine(EnableCamera());}
                 return;
             }
             if(Time.unscaledTime<nextFrame)return;
-            nextFrame=Time.unscaledTime+.125f;
+            nextFrame=Time.unscaledTime+(battery?.25f:.125f);
             detected=null;tracking="Center a registered badge";
-            if(!CameraReady || !cameraFeed.TryAcquireLatestCpuImage(out var frame))return;
+            if(!CameraReady || !cameraFeed.TryAcquireLatestCpuImage(out var frame)){tracking="Tracking lost";return;}
+            deadline=Time.unscaledTime+12;
             using(frame)
             {
                 var size=new Vector2Int(frame.width/2,frame.height/2);
@@ -107,7 +116,9 @@ namespace Strike.Mobile
                 using var pixels=new NativeArray<byte>(frame.GetConvertedDataSize(conversion),Allocator.Temp);
                 frame.Convert(conversion,pixels);
                 var players=state["players"].Where(p=>(string)p["id"]!=session.Id && (string)p["state"]=="ACTIVE");
-                detected=detector.Observe(pixels.ToArray(),size.x,size.y,players.Select(p=>(string)p["marker"]),out float confidence);
+                if(grayscale==null||grayscale.Length!=pixels.Length)grayscale=new byte[pixels.Length];
+                pixels.CopyTo(grayscale);
+                detected=detector.Observe(grayscale,size.x,size.y,players.Select(p=>(string)p["marker"]),out float confidence);
                 if(detected!=null)
                 {
                     var seen=players.First(p=>(string)p["marker"]==detected);

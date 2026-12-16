@@ -13,7 +13,9 @@ namespace Strike.Mobile
     public sealed class BadgeDetector : IPlayerDetectionService
     {
         static readonly int[] Rows = { 16, 23, 9, 14 };
-        public static int Alias(string marker) => Convert.ToInt32(marker.Substring(0, 4), 16) & 1023;
+        public static int Alias(string marker) => marker?.Length==16 &&
+            ulong.TryParse(marker,System.Globalization.NumberStyles.AllowHexSpecifier,
+                System.Globalization.CultureInfo.InvariantCulture,out var bits)?(int)((bits>>48)&1023):-1;
         public static bool White(int id, int x, int y)
         {
             if (x < 0 || y < 0 || x > 6 || y > 6) return true;
@@ -26,7 +28,7 @@ namespace Strike.Mobile
         public string Observe(byte[] gray, int w, int h, IEnumerable<string> roster, out float confidence)
         {
             confidence = 0;
-            if (w < 45 || h < 45 || gray == null || gray.Length < w*h) return null;
+            if (w < 45 || h < 45 || gray == null || roster==null || gray.Length < (long)w*h) return null;
             int cx = w/2, cy = h/2;
             int max = Math.Min(w,h)*4/9;
             int low=255, high=0;
@@ -42,7 +44,7 @@ namespace Strike.Mobile
             var ids=new Dictionary<int,string>();
             foreach(var key in roster)
             {
-                int n=Alias(key);
+                int n=Alias(key); if(n<0)continue;
                 ids[n]=ids.ContainsKey(n)?null:key;
             }
             var cells=new bool[49];

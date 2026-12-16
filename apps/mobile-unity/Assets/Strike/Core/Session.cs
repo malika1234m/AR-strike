@@ -44,7 +44,14 @@ namespace Strike.Mobile
             if (token != null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             if (data != null) req.Content = new StringContent(JsonConvert.SerializeObject(data), Encoding.UTF8, "application/json");
             using var response = await http.SendAsync(req, lifetime.Token);
-            response.EnsureSuccessStatusCode();
+            if(!response.IsSuccessStatusCode)
+                throw new HttpRequestException((int)response.StatusCode switch {
+                    401 => "Sign in again or check your credentials.",
+                    400 => "Check your input and try again.",
+                    409 => "That name is taken.",
+                    429 => "Too many attempts. Wait a minute.",
+                    _ => "Service unavailable. Please retry."
+                });
             var text = await response.Content.ReadAsStringAsync();
             return text.Length == 0 ? JValue.CreateNull() : JToken.Parse(text);
         }
@@ -71,14 +78,22 @@ namespace Strike.Mobile
 
         async Task Connect()
         {
-            socket?.Dispose();
+            var old=socket;
             socket = new ClientWebSocket();
-            await socket.ConnectAsync(endpoint, lifetime.Token);
+            old?.Dispose();
+            using var deadline=Deadline(10);
+            await socket.ConnectAsync(endpoint, deadline.Token);
             sequence = 0;
             _ = Read(socket);
             await Send("AUTHENTICATE", new { token });
         }
 
+        CancellationTokenSource Deadline(int seconds)
+        {
+            var timeout=CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(seconds));
+            return timeout;
+        }
         public async Task Send(string type, object payload = null)
         {
             var current = socket;
@@ -93,7 +108,8 @@ namespace Strike.Mobile
                 obj["seq"] = ++sequence;
                 if (match != null) obj["matchId"] = match;
                 var bytes = Encoding.UTF8.GetBytes(obj.ToString(Formatting.None));
-                await current.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, lifetime.Token);
+                using var timeout=Deadline(5);
+                await current.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, timeout.Token);
             }
             finally { writes.Release(); }
         }
@@ -105,12 +121,13 @@ namespace Strike.Mobile
             {
                 while (current == socket && Online)
                 {
+                    using var timeout=Deadline(20);
                     int count = 0;
                     WebSocketReceiveResult part;
                     do
                     {
                         if (count == buffer.Length) throw new FormatException("State too large");
-                        part = await current.ReceiveAsync(new ArraySegment<byte>(buffer, count, buffer.Length - count), lifetime.Token);
+                        part = await current.ReceiveAsync(new ArraySegment<byte>(buffer, count, buffer.Length - count), timeout.Token);
                         if (part.MessageType == WebSocketMessageType.Close) throw new WebSocketException();
                         count += part.Count;
                     } while (!part.EndOfMessage);
@@ -125,23 +142,25 @@ namespace Strike.Mobile
                         Code = (string)state["code"];
                     }
                     if (kind == "LOBBY_LEAVE") { Code = match = null; State = null; }
-                    if (kind == "AUTHENTICATE" && Code != null) await Send("RECONNECT", new { code = Code });
                     Received?.Invoke(evt);
+                    if (kind == "AUTHENTICATE" && Code != null && current==socket) await Send("RECONNECT", new { code = Code });
                 }
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 if (current != socket || lifetime.IsCancellationRequested) return;
                 current.Abort();
-                Lost?.Invoke(e.Message);
+                Lost?.Invoke("Connection lost. Reconnect or leave.");
             }
         }
 
         public void Dispose()
         {
+            if(lifetime.IsCancellationRequested)return;
+            Received=null; Lost=null;
             lifetime.Cancel();
             socket?.Dispose();
-            http.Dispose();
+            socket=null; http.Dispose(); lifetime.Dispose();
         }
     }
 }

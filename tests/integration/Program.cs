@@ -52,3 +52,11 @@ for(int n = 0; n < 1024; n++)
         throw new Exception("unregistered marker accepted");
 }
 Console.WriteLine("PASS · all 1,024 synthetic rotated badge IDs and empty-roster rejection");
+var mock=new SimulationDetector { Selection="0001fedcba987654" };
+if(mock.Observe(null,0,0,new[]{mock.Selection},out _)!=mock.Selection ||
+   mock.Observe(null,0,0,new[]{"notregistered"},out _)!=null ||
+   detector.Observe(frame,180,180,new[]{"malformed",null},out _)!=null ||
+   !ClientRules.ValidCode("ABC12345".Replace('1','Z')) || ClientRules.ValidCode("../admin") ||
+   ClientRules.CanTag(false,mock.Selection,9) || ClientRules.CanTag(true,mock.Selection,0) ||
+   !ClientRules.Gate(2,4,0).StartsWith("Switch"))throw new Exception("client policy");
+Console.WriteLine("PASS · client gating, invalid markers and deterministic provider");
