@@ -1,3 +1,7 @@
 # Implementation log
 
 Initial inspection found an empty main branch. Docker Compose and Node were available. The system command named go was unrelated to the Go SDK. Toolchains are installed outside the checkout. Unity, Android SDK and Xcode are unavailable on this Linux host. See [gates](ROADMAP.md).
+
+## 1 · Foundation
+
+Verified native Go 1.26.4 and .NET 10 builds against Compose PostgreSQL 17 and Redis 7. Applied the initial EF migration to an empty database, inspected 13 application tables, checked both readiness endpoints and fetched the OpenAPI document. Compose configuration validated. The local harness publishes only loopback database ports. This check did not build the service images.

@@ -1,0 +1,3 @@
+# Contract policy
+
+The canonical contract is [v1.proto](../protobuf/v1.proto). Go bindings are checked in. Regenerate with protoc 33.2, protoc-gen-go 1.36.12 and protoc-gen-go-grpc 1.6.2 via `make contracts`. Grpc.Tools generates C# messages during build. Use protobuf JSON spelling on text WebSocket frames. Enum values are upper snake case, property names lower camel case, and omitted fields take proto3 defaults. Clients must tolerate added response fields. Introduce new optional fields before making clients depend on them. Never reuse field numbers. Reserve deleted names and numbers. Breaking changes require a parallel v2 package and endpoint.

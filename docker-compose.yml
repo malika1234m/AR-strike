@@ -1,0 +1,63 @@
+name: ar-strike
+x-probe: &probe
+  interval: 5s
+  timeout: 3s
+  retries: 30
+services:
+  init:
+    image: redis:7-alpine
+    entrypoint: ["/bin/sh","/init.sh"]
+    volumes:
+      - ./infrastructure/docker/init.sh:/init.sh:ro
+      - dbkey:/db
+      - authkeys:/auth
+  postgres:
+    image: postgres:17-alpine
+    depends_on:
+      init: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_PASSWORD_FILE: /db/password
+      POSTGRES_DB: strike
+      POSTGRES_USER: strike
+    volumes: [pgdata:/var/lib/postgresql/data, dbkey:/db:ro]
+    healthcheck:
+      <<: *probe
+      test: [CMD, pg_isready, -U, strike, -d, strike]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "192mb", "--maxmemory-policy", "noeviction"]
+    volumes: [cache:/data]
+    healthcheck:
+      <<: *probe
+      test: [CMD, redis-cli, ping]
+  api:
+    build:
+      context: .
+      dockerfile: services/application-api-dotnet/Dockerfile
+    volumes: [dbkey:/db:ro, authkeys:/auth:ro]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      <<: *probe
+      test: ["CMD","dotnet","Strike.dll","probe"]
+  game:
+    build:
+      context: services/game-server-go
+    volumes: [authkeys:/auth:ro]
+    depends_on:
+      redis: {condition: service_healthy}
+      api: {condition: service_healthy}
+    environment:
+      SNAPSHOT_MS: ${SNAPSHOT_MS:-250}
+      INSTANCE_ID: ${INSTANCE_ID:-arena-1}
+    healthcheck:
+      <<: *probe
+      test: ["CMD","/server","probe"]
+volumes:
+  pgdata:
+  cache:
+  dbkey:
+  authkeys:
+networks:
+  default:
+    internal: true
