@@ -115,7 +115,11 @@ func (h *Hub) run(a *Actor, r *match.Room) {
 	defer tick.Stop()
 	broadcast := func(reply string) {
 		for _, p := range peers {
-			p.Send(&pb.Event{Type: pb.Kind_MATCH_STATE, MatchId: r.ID, Snapshot: r.State, ReplyTo: reply})
+			kind := pb.Kind_MATCH_STATE
+			if r.State.Phase == match.Completed {
+				kind = pb.Kind_MATCH_FINISHED
+			}
+			p.Send(&pb.Event{Type: kind, MatchId: r.ID, Snapshot: r.State, ReplyTo: reply})
 		}
 	}
 	cleanup := func(now time.Time) {
@@ -167,8 +171,15 @@ func (h *Hub) run(a *Actor, r *match.Room) {
 				}
 			}
 			if problem != "" {
-				p.Send(&pb.Event{Type: pb.Kind_ERROR, Error: problem, ReplyTo: c.EventId, MatchId: r.ID})
+				kind := pb.Kind_ERROR
+				if c.Type == pb.Kind_TAG_REQUEST {
+					kind = pb.Kind_TAG_REJECTED
+				}
+				p.Send(&pb.Event{Type: kind, Error: problem, ReplyTo: c.EventId, MatchId: r.ID})
 			} else {
+				if c.Type == pb.Kind_TAG_REQUEST {
+					p.Send(&pb.Event{Type: pb.Kind_TAG_ACCEPTED, MatchId: r.ID, ReplyTo: c.EventId, Snapshot: r.State})
+				}
 				broadcast(c.EventId)
 			}
 			req.Ack <- problem == ""

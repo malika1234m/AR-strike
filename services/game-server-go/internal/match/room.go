@@ -21,10 +21,13 @@ const (
 )
 
 type Room struct {
-	ID      string
-	State   *pb.Snapshot
-	Members map[string]*player.Member
-	Changed time.Time
+	ID           string
+	State        *pb.Snapshot
+	Members      map[string]*player.Member
+	Changed      time.Time
+	Mode         Mode
+	start, pause time.Time
+	paused       time.Duration
 }
 
 func Settings(in *pb.Settings) (*pb.Settings, bool) {
@@ -44,7 +47,7 @@ func Settings(in *pb.Settings) (*pb.Settings, bool) {
 	return c, c.Capacity >= 2 && c.Capacity <= 16 && c.Seconds >= 30 && c.Seconds <= 1800 && c.Limit >= 1 && c.Limit <= 100 && c.Protection >= 1 && c.Protection <= 10
 }
 func New(code string, c *pb.Settings, now time.Time) *Room {
-	return &Room{ID: uuid.NewString(), State: &pb.Snapshot{Code: code, Phase: Created, Settings: c}, Members: make(map[string]*player.Member), Changed: now}
+	return &Room{Mode: NewMode(), ID: uuid.NewString(), State: &pb.Snapshot{Code: code, Phase: Created, Settings: c}, Members: make(map[string]*player.Member), Changed: now}
 }
 func (r *Room) Lobby() bool {
 	return r.State.Phase == Created || r.State.Phase == Waiting || r.State.Phase == Ready
@@ -163,6 +166,13 @@ func (r *Room) Leave(id string, permanent bool, now time.Time) {
 	r.Changed = now
 }
 func (r *Room) Tick(now time.Time) {
+	if !r.Lobby() {
+		r.advance(now)
+		return
+	}
+	if r.State.Phase == Created && now.Sub(r.Changed) < 5*time.Second {
+		return
+	}
 	if r.Lobby() {
 		for id, m := range r.Members {
 			if m.State == player.Disconnected && now.Sub(m.Offline) > 45*time.Second {
@@ -184,10 +194,22 @@ func (r *Room) Apply(id string, c *pb.Command, now time.Time) string {
 	if !m.Remember(c.EventId) {
 		return "duplicate"
 	}
+	r.Tick(now)
 	if !r.Lobby() {
-		return "wrong_phase"
+		return r.play(m, c, now)
 	}
 	switch c.Type {
+	case pb.Kind_MATCH_START:
+		if s.Host != id {
+			return "host_only"
+		}
+		if s.Phase != Ready {
+			return "not_ready"
+		}
+		s.Phase = Countdown
+		s.Remaining = 3
+		r.start = now.Add(3 * time.Second)
+		return ""
 	case pb.Kind_PLAYER_READY:
 		if c.Ready {
 			if !c.Consent || !c.ArenaSafe {

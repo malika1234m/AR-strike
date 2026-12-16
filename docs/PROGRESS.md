@@ -9,3 +9,7 @@ Verified native Go 1.26.4 and .NET 10 builds against Compose PostgreSQL 17 and R
 ## 2 · Multiplayer
 
 Passed the Node end-to-end lobby exercise against native services and container databases. Two separate guest JWTs joined one private room on opposite teams. Missing consent was rejected and both peers reached READY. Added bounded room actors, Redis presence leases, host migration, reconnect handling, credential hashing and rotating refresh tokens.
+
+## 3 · Team Deathmatch
+
+Verified a real network match through host-only start, countdown, emergency pause, resume, disconnect, reconnect, four accepted tags, scoring and victory. Go race tests exercise concurrent independent rooms, draw at deadline, duplicate rejection across reconnects, host migration, energy, elimination, frozen pause time, respawn and protection.
