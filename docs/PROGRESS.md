@@ -13,3 +13,7 @@ Passed the Node end-to-end lobby exercise against native services and container 
 ## 3 · Team Deathmatch
 
 Verified a real network match through host-only start, countdown, emergency pause, resume, disconnect, reconnect, four accepted tags, scoring and victory. Go race tests exercise concurrent independent rooms, draw at deadline, duplicate rejection across reconnects, host migration, energy, elimination, frozen pause time, respawn and protection.
+
+## 4–5 · Mobile and AR
+
+Two instances of the actual portable C# session class authenticated, joined, started and confirmed a tag against the live services under .NET 10. Exercised 1,024 generated rotated ArUco Original IDs and empty-roster rejection. Checked the conversion API against the 6.0.6 package source. The centered decoder assumes high contrast and square alignment. No Unity import, Editor test, visual review of the Unity UI, SDK build, AR tracking, permission or device test ran. These remain release gates.

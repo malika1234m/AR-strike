@@ -1,0 +1,6 @@
+{
+  "name":"Strike.Runtime",
+  "references":["Strike.Core","Unity.InputSystem","Unity.XR.ARFoundation","Unity.XR.ARSubsystems","Unity.Addressables","Unity.ResourceManager","Unity.Collections"],
+  "overrideReferences":true,
+  "precompiledReferences":["Newtonsoft.Json.dll"]
+}

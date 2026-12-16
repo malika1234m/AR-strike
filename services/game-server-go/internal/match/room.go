@@ -2,6 +2,7 @@ package match
 
 import (
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"time"
 
@@ -106,8 +107,23 @@ func (r *Room) Join(id, name string, reconnect bool, now time.Time) string {
 			team = "BLUE"
 		}
 		var badge [8]byte
-		if _, err := rand.Read(badge[:]); err != nil {
-			return "badge_unavailable"
+		// An ArUco Original alias occupies the low ten bits of the first
+		// two bytes. Keep every physical badge distinct in this room.
+		for {
+			if _, err := rand.Read(badge[:]); err != nil {
+				return "badge_unavailable"
+			}
+			unique := true
+			for _, p := range s.Players {
+				raw, _ := hex.DecodeString(p.Marker[:4])
+				if binary.BigEndian.Uint16(raw)&1023 == binary.BigEndian.Uint16(badge[:])&1023 {
+					unique = false
+					break
+				}
+			}
+			if unique {
+				break
+			}
 		}
 		m := &player.Member{Player: &pb.Player{Id: id, Name: name, Team: team, State: player.Connected, Marker: hex.EncodeToString(badge[:])}}
 		m.Move(player.Waiting)
