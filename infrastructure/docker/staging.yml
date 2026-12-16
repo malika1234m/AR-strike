@@ -5,3 +5,5 @@ services:
     image: ${REGISTRY}/ar-strike/game:${REVISION}
   admin:
     image: ${REGISTRY}/ar-strike/admin:${REVISION}
+  nginx:
+    image: ${REGISTRY}/ar-strike/nginx:${REVISION}

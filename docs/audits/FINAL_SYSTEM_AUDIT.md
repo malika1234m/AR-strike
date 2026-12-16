@@ -31,3 +31,7 @@ Priority follow-up is native safety verification, production service authenticat
 ## Audit index
 
 [UI and UX](UI_UX_AUDIT.md) · [Clients](FRONTEND_AUDIT.md) · [Backend](BACKEND_AUDIT.md) · [Database](DATABASE_AUDIT.md) · [Networking](NETWORKING_AUDIT.md) · [Security](SECURITY_AUDIT.md) · [Delivery](DEVOPS_AUDIT.md)
+
+## Late delivery finding
+
+Hosted tests at 97cb163 passed the Docker boot and gateway scenario. Trivy subsequently blocked the admin image. [SEC03](SECURITY_AUDIT.md) records 9 critical and 96 high findings in the prior runtime. The slim replacement and new gateway scan require verification. Release remains blocked.

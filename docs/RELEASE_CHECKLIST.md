@@ -11,5 +11,5 @@ Current classification is development alpha. Evidence is linked from the [final 
 - [ ] Final workflow green including multi-stage builds and container and secret scans.
 - [ ] Licensed Unity import, Test Runner suites, signed Android and iOS builds.
 - [ ] Physical safety, exit, camera shutdown, accessibility, frame timing and battery matrix.
-- [ ] Resolve high production security findings, review IAM and verify protected staging approval.
+- [ ] Resolve SEC03 and high production security findings, review IAM and verify protected staging approval.
 - [ ] Verify crash and queue recovery, load on representative networks and release rollback.

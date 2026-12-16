@@ -46,7 +46,7 @@ Compare migrations, users and outcomes against the backup point. Restore to a se
 
 ## Staging and deployment
 
-Terraform in infrastructure/terraform defines three immutable ECR repositories and a private EC2 instance. It requires explicit existing networking, image, IAM instance profile and security group inputs. No AWS resources are needed for the local MVP. Review [costs](COSTS.md) before creating a plan. Do not apply without explicit cost approval.
+Terraform in infrastructure/terraform defines four immutable ECR repositories and a private EC2 instance. It requires explicit existing networking, image, IAM instance profile and security group inputs. No AWS resources are needed for the local MVP. Review [costs](COSTS.md) before creating a plan. Do not apply without explicit cost approval.
 
 Use a hardened x86_64 image with SSM Agent, Docker Compose, AWS CLI, host TLS termination and controlled egress to ECR, SSM and required base-image registries. Provide SSM and ECR read permissions to the instance. Put the reviewed release’s Compose, infrastructure and scripts tree at /opt/ar-strike. Use a private ingress or VPN. Restrict inbound traffic to the authorized TLS endpoint. Keep all data volumes and keys across releases.
 

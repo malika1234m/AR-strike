@@ -13,3 +13,9 @@ Scope was source review, dependency advisories and owned disposable test service
 JWT checks restrict algorithm, issuer, audience, expiry, current role and a live non-suspended family. API passwords use Identity hashing. SQL parameters use EF or interpolated database APIs. Match details require participation. Admin groups enforce a role on the server. The UI uses escaped React text and memory-only bearer credentials. Nginx restricts scripts and framing. No cookie authorization or permissive cross-site access was added. No camera frames, biometrics, audio or coordinates are used for server decisions.
 
 Residual concerns include periodic socket revocation, account enumeration, direct friend requests by known ID, guest lifetime, incomplete history secret scanning, optional exporter configuration, backup encryption and staging IAM. Require a separate release security review. No crash analytics provider was activated.
+
+## SEC03 · Critical · Nginx runtime
+
+Trivy reported 9 critical and 96 high findings on the admin image at 97cb163. The old 1.28 Alpine base included stale runtime libraries and optional modules. Reproduce with the image job in [run 49780508174](https://github.com/malika1234m/AR-strike/actions/runs/49780508174). The API and game image checks passed in that run. The admin scan stopped the job before secret scanning.
+
+The admin and gateway now use a shared slim 1.30.6 stage pinned to the published multi-platform digest. Alpine upgrades run at build time and both final stages run as UID 101. CI explicitly checks all four images without suppressing unfixed findings. Development, test and staging manifests passed configuration checks. Status remains open until the rebuilt images pass Trivy. Do not deploy a failed revision.

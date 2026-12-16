@@ -56,7 +56,7 @@ jobs:
           exit-code: 1
       - name: Scan game and dashboard
         run: |
-          for image in ar-strike-game ar-strike-admin; do
+          for image in ar-strike-game ar-strike-admin ar-strike-nginx; do
             trivy image --exit-code 1 --severity HIGH,CRITICAL "$image:latest"
           done
       - name: Scan sources and prepare build evidence
