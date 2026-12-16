@@ -226,3 +226,31 @@ h2 {
     background: radial-gradient(ellipse at top, #082745, transparent 42%);
   }
 }
+.systems .row {
+  padding: 11px 0;
+}
+.systems b {
+  font:
+    13px "IBM Plex Mono",
+    monospace;
+  color: #21e6a5;
+}
+.systems .trace {
+  width: 100%;
+  margin: 26px 0;
+}
+.console nav {
+  flex-wrap: wrap;
+  column-gap: clamp(14px, 4vw, 36px);
+}
+.console button:disabled {
+  color: #8492a5;
+  opacity: 0.7;
+}
+.console .row > * {
+  min-width: 0;
+}
+.console button:focus-visible {
+  outline: 2px solid #00d4ff;
+  outline-offset: 3px;
+}

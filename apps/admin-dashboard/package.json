@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "node --test --experimental-strip-types test/*.test.mjs"
+    "test": "node --test --experimental-strip-types test/*.test.mjs",
+    "lint": "tsc --noEmit --noUnusedParameters --noUnusedLocals"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",

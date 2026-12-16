@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -26,7 +26,18 @@ type Account = {
   suspended: boolean;
   role: string;
 };
-type Data = {
+import { Operations, type Health } from "./Operations";
+type Data = Health & {
+  total: number;
+  reportTotal: number;
+  auditTotal: number;
+  audit: {
+    id: string;
+    actor: string;
+    subject: string;
+    action: string;
+    created: string;
+  }[];
   online: number;
   commands: number;
   latency: number;
@@ -41,9 +52,11 @@ async function api(
   token = "",
   body?: object,
   method = body ? "POST" : "GET",
+  signal?: AbortSignal,
 ) {
   const response = await fetch("/api/v1/" + path, {
     method,
+    signal: signal ?? AbortSignal.timeout(10000),
     headers: {
       "Content-Type": "application/json",
       Authorization: token ? "Bearer " + token : "",
@@ -225,29 +238,61 @@ function Login({ enter }: { enter: (token: string) => Promise<void> }) {
     </main>
   );
 }
-const pages = ["Overview", "Players", "Reports"];
+const pages = ["Overview", "Players", "Reports", "Audit"];
 function App() {
   const [token, setToken] = useState(""),
     [data, setData] = useState<Data>(),
     [error, setError] = useState(""),
     [page, setPage] = useState(0),
-    [query, setQuery] = useState("");
-  async function load(key: string) {
-    const [summary, live] = await Promise.all([
-      api("admin/summary", key),
-      api("admin/live", key),
-    ]);
-    setData({ ...summary, ...live });
-    setError("");
+    [query, setQuery] = useState(""),
+    [index, setIndex] = useState(0),
+    [history, setHistory] = useState<number[]>([]),
+    [loading, setLoading] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  async function load(key: string, sample = false) {
+    request.current?.abort();
+    const ctrl = new AbortController();
+    request.current = ctrl;
+    const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(9000)]);
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        q: page === 1 ? query : "",
+        page: String(index),
+      });
+      const [summary, live] = await Promise.all([
+        api("admin/summary?" + params, key, undefined, "GET", signal),
+        api("admin/live", key, undefined, "GET", signal),
+      ]);
+      if (ctrl.signal.aborted) return;
+      setData({ ...summary, ...live });
+      if (sample) setHistory((old) => [...old.slice(-59), live.online]);
+      setError("");
+    } catch (e) {
+      if (!ctrl.signal.aborted) throw e;
+    } finally {
+      if (!ctrl.signal.aborted) setLoading(false);
+    }
   }
   useEffect(() => {
     if (!token) return;
-    const timer = setInterval(
-      () => load(token).catch((e) => setError(e.message)),
-      5000,
-    );
-    return () => clearInterval(timer);
-  }, [token]);
+    let timer: ReturnType<typeof setTimeout>,
+      active = true;
+    async function poll() {
+      try {
+        await load(token, page === 0);
+      } catch (e) {
+        if (active) setError((e as Error).message);
+      }
+      if (active) timer = setTimeout(poll, 5000);
+    }
+    timer = setTimeout(poll, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      request.current?.abort();
+    };
+  }, [token, page, index, query]);
   if (!token || !data)
     return (
       <Login
@@ -283,6 +328,10 @@ function App() {
           className="flex gap-2 items-center"
           onClick={() => {
             void api("auth/logout", token, {}, "POST").catch(() => {});
+            request.current?.abort();
+            setHistory([]);
+            setIndex(0);
+            setQuery("");
             setToken("");
             setData(undefined);
             setPage(0);
@@ -297,7 +346,11 @@ function App() {
             <button
               key={p}
               aria-pressed={i === page}
-              onClick={() => setPage(i)}
+              onClick={() => {
+                setIndex(0);
+                setQuery("");
+                setPage(i);
+              }}
             >
               {p}
             </button>
@@ -307,7 +360,7 @@ function App() {
           <h1>{pages[page]}</h1>
           <div className="eyebrow flex items-center gap-2">
             <Activity size={16} />
-            {error ? "STALE DATA" : "LIVE  /  5 SEC"}
+            {error ? "STALE DATA" : loading ? "REFRESHING" : "LIVE  /  5 SEC"}
           </div>
         </div>
         {error && (
@@ -333,6 +386,7 @@ function App() {
                 </article>
               ))}
             </div>
+            <Operations data={data} history={history} stale={!!error} />
             <article>
               <h2>Match activity</h2>
               {data.rooms.length === 0 ? (
@@ -371,24 +425,27 @@ function App() {
           <article>
             <input
               type="search"
-              placeholder="Filter recent accounts"
-              aria-label="Filter recent accounts"
+              placeholder="Search accounts"
+              aria-label="Search accounts"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              maxLength={40}
+              onChange={(e) => {
+                setIndex(0);
+                setQuery(e.target.value);
+              }}
             />
-            {data.accounts
-              .filter((u) => u.username.includes(query.toLowerCase()))
-              .map((u) => (
-                <div key={u.id} className="row">
-                  <strong>{u.username}</strong>
-                  <span>{u.suspended ? "Suspended" : u.role}</span>
-                  {u.role !== "Admin" && (
-                    <button onClick={() => moderate(u)}>
-                      {u.suspended ? "Restore" : "Suspend"}
-                    </button>
-                  )}
-                </div>
-              ))}
+            {!data.accounts.length && <p>No accounts found.</p>}
+            {data.accounts.map((u) => (
+              <div key={u.id} className="row">
+                <strong>{u.username}</strong>
+                <span>{u.suspended ? "Suspended" : u.role}</span>
+                {u.role !== "Admin" && (
+                  <button onClick={() => moderate(u)}>
+                    {u.suspended ? "Restore" : "Suspend"}
+                  </button>
+                )}
+              </div>
+            ))}
           </article>
         )}
         {page === 2 && (
@@ -407,6 +464,41 @@ function App() {
               </div>
             ))}
           </article>
+        )}
+        {page === 3 && (
+          <article>
+            <h2>Moderation history</h2>
+            {!data.audit.length && <p>No moderation actions yet.</p>}
+            {data.audit.map((a) => (
+              <div key={a.id} className="row">
+                <strong>{a.action}</strong>
+                <span>Operator {a.actor.slice(0, 8)}</span>
+                <span>Player {a.subject.slice(0, 8)}</span>
+                <time>{new Date(a.created).toLocaleString()}</time>
+              </div>
+            ))}
+          </article>
+        )}
+        {page > 0 && (
+          <div className="row">
+            <button
+              disabled={!index || loading}
+              onClick={() => setIndex(index - 1)}
+            >
+              Previous
+            </button>
+            <span>Page {index + 1}</span>
+            <button
+              disabled={
+                loading ||
+                (index + 1) * 20 >=
+                  [0, data.total, data.reportTotal, data.auditTotal][page]
+              }
+              onClick={() => setIndex(index + 1)}
+            >
+              Next
+            </button>
+          </div>
         )}
       </main>
     </div>
