@@ -13,3 +13,6 @@ Baseline 0048845. Work proceeds on enhancement/arena-audit. The working tree was
 | Room, persistence and lifecycle | Go vet and race suite passed on the first build. Live .NET pair and JavaScript match passed through SQL, reconnect, readiness withdrawal, respawn and invalid sequences | Completed on original test SDK. Upgrade underway after govulncheck |
 | Operations | EF migration, 4 xUnit tests and 2 admin tests passed. Playwright covered login, players, reports, audit, narrow viewport and logout | Verified against isolated services |
 | Load | k6 completed 10, 50, 100 and 500 virtual users with all reconnect checks passing | Loopback only. See PERFORMANCE_REPORT.md |
+| Dependency correction | govulncheck originally flagged the old Go library. Verified the published Go 1.26.12 archive SHA-256, upgraded x/net and repeated the scan | No vulnerabilities found in the updated call graph |
+| Failure rehearsal | First PostgreSQL stop produced a wrapped transient exception and HTTP 500. Extended the readiness exception filter and reran the outage tests. PostgreSQL and Redis both returned 503 and recovered | Verified on isolated native services. A separate database restore recovered one match |
+| Final classification | See audits/FINAL_SYSTEM_AUDIT.md and evidence/ | Development alpha. Physical and delivery gates remain |

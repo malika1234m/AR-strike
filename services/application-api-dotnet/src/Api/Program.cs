@@ -60,7 +60,8 @@ app.MapGet("/health/ready", async (Database db, CancellationToken ct) =>
         deadline.CancelAfter(TimeSpan.FromSeconds(2));
         return await db.GameModes.AnyAsync(x => x.Id == 3,deadline.Token) ? Results.Ok() : Results.StatusCode(503);
     }
-    catch (Exception ex) when (ex is NpgsqlException or OperationCanceledException or TimeoutException)
+    catch (Exception ex) when (ex is NpgsqlException or OperationCanceledException or TimeoutException
+        or InvalidOperationException { InnerException: NpgsqlException })
     {
         return Results.StatusCode(503);
     }
