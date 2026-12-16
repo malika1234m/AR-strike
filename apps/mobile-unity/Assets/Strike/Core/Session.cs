@@ -21,6 +21,8 @@ namespace Strike.Mobile
         ClientWebSocket socket;
         int sequence;
         string token, refresh, match;
+        DateTime expires;
+        public bool RenewalDue => Online && token!=null && DateTime.UtcNow.AddMinutes(2)>=expires;
         public string Id { get; private set; }
         public string Code { get; private set; }
         public bool Online => socket?.State == WebSocketState.Open;
@@ -68,6 +70,13 @@ namespace Strike.Mobile
             token = (string)data["accessToken"];
             refresh = (string)data["refreshToken"];
             Id = (string)data["id"];
+            expires = data["expires"].Value<DateTime>().ToUniversalTime();
+        }
+
+        public async Task Renew()
+        {
+            SetCredentials(await Rest("auth/refresh", new {refreshToken = refresh}, "POST"));
+            await Send("AUTHENTICATE", new {token});
         }
 
         public async Task Reconnect()

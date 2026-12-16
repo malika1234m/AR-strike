@@ -135,7 +135,7 @@ namespace Strike.Mobile
                     Text((string)entry["username"],8,y+12,183,14);
                     if((bool)entry["incoming"]){
                         if(Button("Accept",y+3,197,120,mint))Friend((string)entry["id"],true);
-                    }else Text((bool)entry["pending"]?"Pending":(bool)entry["online"]?"Online":"Offline",200,y+12,119,14,accent);
+                    }else Text((bool)entry["pending"]?"Pending":(bool?)entry["online"]==true?"Online":(bool?)entry["online"]==false?"Offline":"Unknown",200,y+12,119,14,accent);
                 }else{
                     bool unlocked=(bool)entry["unlocked"];
                     Text((string)entry["name"],10,y+12,204,15);

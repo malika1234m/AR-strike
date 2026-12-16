@@ -10,3 +10,6 @@ Baseline 0048845. Work proceeds on enhancement/arena-audit. The working tree was
 | Operations and release gates | Local Linux Docker uses VFS on an 8 GiB disk | Pending regression |
 | Mobile implementation | Portable C# pair tagged on baseline, all 1,024 rotated badges, malformed input and policy checks passed. Roslyn parsed 12 files under Android, iOS and Editor symbols | Device and Unity checks pending. Social, QR and new mode routes depend on next service changes |
 | Isolated regression environment | New loopback PostgreSQL 17.12 and Redis 8 test processes answered readiness probes. A second Compose database exhausted VFS space | Original stack and volumes preserved. Test cache version differs from Compose |
+| Room, persistence and lifecycle | Go vet and race suite passed on the first build. Live .NET pair and JavaScript match passed through SQL, reconnect, readiness withdrawal, respawn and invalid sequences | Completed on original test SDK. Upgrade underway after govulncheck |
+| Operations | EF migration, 4 xUnit tests and 2 admin tests passed. Playwright covered login, players, reports, audit, narrow viewport and logout | Verified against isolated services |
+| Load | k6 completed 10, 50, 100 and 500 virtual users with all reconnect checks passing | Loopback only. See PERFORMANCE_REPORT.md |

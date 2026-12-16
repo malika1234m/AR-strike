@@ -48,3 +48,4 @@ public record Outcome(Guid GameId, int Red, int Blue, Guid? Mvp);
 public record Entry(Guid GameId, Guid UserId, string Team, int Tags, int Attempts, int Eliminations, int Xp);
 public record Report(Guid Id, Guid Author, Guid Subject, string Reason, DateTime Created);
 public record Audit(Guid Id, Guid Actor, string Action, Guid Subject, DateTime Created);
+public record Friendship(Guid Sender, Guid Recipient, bool Accepted);

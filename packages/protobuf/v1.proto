@@ -25,6 +25,7 @@ enum Kind {
   MATCH_FINISHED = 18;
   CONFIGURE = 19;
   SPECTATE = 20;
+  COLLECT = 21;
 }
 message Settings {
   int32 capacity = 1;
@@ -32,6 +33,7 @@ message Settings {
   int32 limit = 3;
   int32 protection = 4;
   bool friendly_fire = 5;
+  string mode = 6;
 }
 message Command {
   uint32 version = 1;
@@ -60,6 +62,9 @@ message Player {
   int32 tags = 10;
   int32 attempts = 11;
   int32 eliminations = 12;
+  int32 assists = 13;
+  int32 tokens = 14;
+  bool boost = 15;
 }
 message Snapshot {
   string code = 1;
@@ -92,6 +97,8 @@ message Participant {
   int32 tags = 3;
   int32 attempts = 4;
   int32 eliminations = 5;
+  int32 assists = 6;
+  int32 tokens = 7;
 }
 message Result {
   string match_id = 1;
@@ -99,6 +106,7 @@ message Result {
   int32 blue = 3;
   repeated Participant players = 4;
   string mvp = 5;
+  string mode = 6;
 }
 message Receipt { bool recorded = 1; }
 service Results { rpc Complete(Result) returns (Receipt); }

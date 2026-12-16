@@ -45,6 +45,7 @@ const (
 	Kind_MATCH_FINISHED Kind = 18
 	Kind_CONFIGURE      Kind = 19
 	Kind_SPECTATE       Kind = 20
+	Kind_COLLECT        Kind = 21
 )
 
 // Enum value maps for Kind.
@@ -71,6 +72,7 @@ var (
 		18: "MATCH_FINISHED",
 		19: "CONFIGURE",
 		20: "SPECTATE",
+		21: "COLLECT",
 	}
 	Kind_value = map[string]int32{
 		"UNSPECIFIED":    0,
@@ -94,6 +96,7 @@ var (
 		"MATCH_FINISHED": 18,
 		"CONFIGURE":      19,
 		"SPECTATE":       20,
+		"COLLECT":        21,
 	}
 )
 
@@ -131,6 +134,7 @@ type Settings struct {
 	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	Protection    int32                  `protobuf:"varint,4,opt,name=protection,proto3" json:"protection,omitempty"`
 	FriendlyFire  bool                   `protobuf:"varint,5,opt,name=friendly_fire,json=friendlyFire,proto3" json:"friendly_fire,omitempty"`
+	Mode          string                 `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -198,6 +202,13 @@ func (x *Settings) GetFriendlyFire() bool {
 		return x.FriendlyFire
 	}
 	return false
+}
+
+func (x *Settings) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
 }
 
 type Command struct {
@@ -346,6 +357,9 @@ type Player struct {
 	Tags          int32                  `protobuf:"varint,10,opt,name=tags,proto3" json:"tags,omitempty"`
 	Attempts      int32                  `protobuf:"varint,11,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	Eliminations  int32                  `protobuf:"varint,12,opt,name=eliminations,proto3" json:"eliminations,omitempty"`
+	Assists       int32                  `protobuf:"varint,13,opt,name=assists,proto3" json:"assists,omitempty"`
+	Tokens        int32                  `protobuf:"varint,14,opt,name=tokens,proto3" json:"tokens,omitempty"`
+	Boost         bool                   `protobuf:"varint,15,opt,name=boost,proto3" json:"boost,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -462,6 +476,27 @@ func (x *Player) GetEliminations() int32 {
 		return x.Eliminations
 	}
 	return 0
+}
+
+func (x *Player) GetAssists() int32 {
+	if x != nil {
+		return x.Assists
+	}
+	return 0
+}
+
+func (x *Player) GetTokens() int32 {
+	if x != nil {
+		return x.Tokens
+	}
+	return 0
+}
+
+func (x *Player) GetBoost() bool {
+	if x != nil {
+		return x.Boost
+	}
+	return false
 }
 
 type Snapshot struct {
@@ -711,6 +746,8 @@ type Participant struct {
 	Tags          int32                  `protobuf:"varint,3,opt,name=tags,proto3" json:"tags,omitempty"`
 	Attempts      int32                  `protobuf:"varint,4,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	Eliminations  int32                  `protobuf:"varint,5,opt,name=eliminations,proto3" json:"eliminations,omitempty"`
+	Assists       int32                  `protobuf:"varint,6,opt,name=assists,proto3" json:"assists,omitempty"`
+	Tokens        int32                  `protobuf:"varint,7,opt,name=tokens,proto3" json:"tokens,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -780,6 +817,20 @@ func (x *Participant) GetEliminations() int32 {
 	return 0
 }
 
+func (x *Participant) GetAssists() int32 {
+	if x != nil {
+		return x.Assists
+	}
+	return 0
+}
+
+func (x *Participant) GetTokens() int32 {
+	if x != nil {
+		return x.Tokens
+	}
+	return 0
+}
+
 type Result struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MatchId       string                 `protobuf:"bytes,1,opt,name=match_id,json=matchId,proto3" json:"match_id,omitempty"`
@@ -787,6 +838,7 @@ type Result struct {
 	Blue          int32                  `protobuf:"varint,3,opt,name=blue,proto3" json:"blue,omitempty"`
 	Players       []*Participant         `protobuf:"bytes,4,rep,name=players,proto3" json:"players,omitempty"`
 	Mvp           string                 `protobuf:"bytes,5,opt,name=mvp,proto3" json:"mvp,omitempty"`
+	Mode          string                 `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -856,6 +908,13 @@ func (x *Result) GetMvp() string {
 	return ""
 }
 
+func (x *Result) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
 type Receipt struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Recorded      bool                   `protobuf:"varint,1,opt,name=recorded,proto3" json:"recorded,omitempty"`
@@ -904,7 +963,7 @@ var File_v1_proto protoreflect.FileDescriptor
 
 const file_v1_proto_rawDesc = "" +
 	"\n" +
-	"\bv1.proto\x12\tstrike.v1\"\x9b\x01\n" +
+	"\bv1.proto\x12\tstrike.v1\"\xaf\x01\n" +
 	"\bSettings\x12\x1a\n" +
 	"\bcapacity\x18\x01 \x01(\x05R\bcapacity\x12\x18\n" +
 	"\aseconds\x18\x02 \x01(\x05R\aseconds\x12\x14\n" +
@@ -912,7 +971,8 @@ const file_v1_proto_rawDesc = "" +
 	"\n" +
 	"protection\x18\x04 \x01(\x05R\n" +
 	"protection\x12#\n" +
-	"\rfriendly_fire\x18\x05 \x01(\bR\ffriendlyFire\"\xd2\x02\n" +
+	"\rfriendly_fire\x18\x05 \x01(\bR\ffriendlyFire\x12\x12\n" +
+	"\x04mode\x18\x06 \x01(\tR\x04mode\"\xd2\x02\n" +
 	"\aCommand\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\rR\aversion\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x10\n" +
@@ -927,7 +987,7 @@ const file_v1_proto_rawDesc = "" +
 	" \x01(\bR\aconsent\x12\x1d\n" +
 	"\n" +
 	"arena_safe\x18\v \x01(\bR\tarenaSafe\x12\x16\n" +
-	"\x06marker\x18\f \x01(\tR\x06marker\"\xa4\x02\n" +
+	"\x06marker\x18\f \x01(\tR\x06marker\"\xec\x02\n" +
 	"\x06Player\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -941,7 +1001,10 @@ const file_v1_proto_rawDesc = "" +
 	"\x04tags\x18\n" +
 	" \x01(\x05R\x04tags\x12\x1a\n" +
 	"\battempts\x18\v \x01(\x05R\battempts\x12\"\n" +
-	"\feliminations\x18\f \x01(\x05R\feliminations\"\xac\x02\n" +
+	"\feliminations\x18\f \x01(\x05R\feliminations\x12\x18\n" +
+	"\aassists\x18\r \x01(\x05R\aassists\x12\x16\n" +
+	"\x06tokens\x18\x0e \x01(\x05R\x06tokens\x12\x14\n" +
+	"\x05boost\x18\x0f \x01(\bR\x05boost\"\xac\x02\n" +
 	"\bSnapshot\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x14\n" +
@@ -967,21 +1030,24 @@ const file_v1_proto_rawDesc = "" +
 	"\bsnapshot\x18\b \x01(\v2\x13.strike.v1.SnapshotR\bsnapshot\x12\x14\n" +
 	"\x05error\x18\t \x01(\tR\x05error\x12\x1b\n" +
 	"\tplayer_id\x18\n" +
-	" \x01(\tR\bplayerId\"\x85\x01\n" +
+	" \x01(\tR\bplayerId\"\xb7\x01\n" +
 	"\vParticipant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04team\x18\x02 \x01(\tR\x04team\x12\x12\n" +
 	"\x04tags\x18\x03 \x01(\x05R\x04tags\x12\x1a\n" +
 	"\battempts\x18\x04 \x01(\x05R\battempts\x12\"\n" +
-	"\feliminations\x18\x05 \x01(\x05R\feliminations\"\x8d\x01\n" +
+	"\feliminations\x18\x05 \x01(\x05R\feliminations\x12\x18\n" +
+	"\aassists\x18\x06 \x01(\x05R\aassists\x12\x16\n" +
+	"\x06tokens\x18\a \x01(\x05R\x06tokens\"\xa1\x01\n" +
 	"\x06Result\x12\x19\n" +
 	"\bmatch_id\x18\x01 \x01(\tR\amatchId\x12\x10\n" +
 	"\x03red\x18\x02 \x01(\x05R\x03red\x12\x12\n" +
 	"\x04blue\x18\x03 \x01(\x05R\x04blue\x120\n" +
 	"\aplayers\x18\x04 \x03(\v2\x16.strike.v1.ParticipantR\aplayers\x12\x10\n" +
-	"\x03mvp\x18\x05 \x01(\tR\x03mvp\"%\n" +
+	"\x03mvp\x18\x05 \x01(\tR\x03mvp\x12\x12\n" +
+	"\x04mode\x18\x06 \x01(\tR\x04mode\"%\n" +
 	"\aReceipt\x12\x1a\n" +
-	"\brecorded\x18\x01 \x01(\bR\brecorded*\xd5\x02\n" +
+	"\brecorded\x18\x01 \x01(\bR\brecorded*\xe2\x02\n" +
 	"\x04Kind\x12\x0f\n" +
 	"\vUNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fAUTHENTICATE\x10\x01\x12\x10\n" +
@@ -1006,7 +1072,8 @@ const file_v1_proto_rawDesc = "" +
 	"\x05ERROR\x10\x11\x12\x12\n" +
 	"\x0eMATCH_FINISHED\x10\x12\x12\r\n" +
 	"\tCONFIGURE\x10\x13\x12\f\n" +
-	"\bSPECTATE\x10\x142<\n" +
+	"\bSPECTATE\x10\x14\x12\v\n" +
+	"\aCOLLECT\x10\x152<\n" +
 	"\aResults\x121\n" +
 	"\bComplete\x12\x11.strike.v1.Result\x1a\x12.strike.v1.ReceiptBVZFgithub.com/malika1234m/AR-strike/services/game-server-go/internal/wire\xaa\x02\vStrike.Wireb\x06proto3"
 

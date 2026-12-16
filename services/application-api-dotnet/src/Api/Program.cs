@@ -13,7 +13,7 @@ if (args is ["probe"])
 }
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Logging.ClearProviders().AddJsonConsole().AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
+builder.Logging.ClearProviders().AddJsonConsole().AddFilter("Microsoft.AspNetCore", LogLevel.Warning).AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 var config = builder.Configuration;
 builder.WebHost.ConfigureKestrel(k =>
 {
@@ -28,6 +28,7 @@ var connection = new NpgsqlConnectionStringBuilder
 };
 builder.Services.AddDbContext<Database>(o => o.UseNpgsql(connection.ConnectionString));
 builder.Services.AddSecurity();
+builder.Services.AddHostedService<ExpiredSessions>();
 builder.Services.AddGrpc();
 if (!string.IsNullOrWhiteSpace(config["OTEL_EXPORTER_OTLP_ENDPOINT"]))
     builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("strike-api"))
@@ -39,18 +40,31 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<Database>().Database.MigrateAsync();
 if (args is ["migrate"]) return 0;
+app.Use(Operations.Observe);
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseRateLimiter();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapAuth();
 app.MapPlayers();
 app.MapGrpcService<ResultService>();
 app.MapOpenApi();
+app.MapGet("/metrics", Operations.Metrics);
 app.MapGet("/health/live", () => Results.Ok());
 app.MapGet("/health/ready", async (Database db, CancellationToken ct) =>
-    await db.Database.CanConnectAsync(ct) ? Results.Ok() : Results.StatusCode(503));
+{
+    try
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(2));
+        return await db.GameModes.AnyAsync(x => x.Id == 3,deadline.Token) ? Results.Ok() : Results.StatusCode(503);
+    }
+    catch (Exception ex) when (ex is NpgsqlException or OperationCanceledException or TimeoutException)
+    {
+        return Results.StatusCode(503);
+    }
+});
 await app.RunAsync();
 return 0;
 public partial class Program { }

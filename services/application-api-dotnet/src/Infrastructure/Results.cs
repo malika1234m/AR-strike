@@ -21,7 +21,8 @@ public sealed class ResultService(Database db, Keys keys) : Wire.Results.Results
 
     public static async Task<bool> Record(Database db, Result input, CancellationToken ct)
     {
-        if (!Guid.TryParse(input.MatchId, out var id) || !Guid.TryParse(input.Mvp, out var mvp) ||
+        var mode = input.Mode switch { "" or "TDM" => 1, "MEDIC" => 2, "ENERGY" => 3, _ => 0 };
+        if (mode == 0 || !Guid.TryParse(input.MatchId, out var id) || !Guid.TryParse(input.Mvp, out var mvp) ||
             input.Red is < 0 or > 100 || input.Blue is < 0 or > 100 ||
             input.Players.Count is < 2 or > 16 || !input.Players.Any(p => p.Id == input.Mvp) ||
             !input.Players.Any(p => p.Team == "BLUE") || !input.Players.Any(p => p.Team == "RED") ||
@@ -32,7 +33,7 @@ public sealed class ResultService(Database db, Keys keys) : Wire.Results.Results
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var added = await db.Database.ExecuteSqlInterpolatedAsync(
-            $"""INSERT INTO "Matches" ("Id","ModeId","SeasonId","Completed") VALUES ({id},1,1,now()) ON CONFLICT ("Id") DO NOTHING""", ct);
+            $"""INSERT INTO "Matches" ("Id","ModeId","SeasonId","Completed") VALUES ({id},{mode},1,now()) ON CONFLICT ("Id") DO NOTHING""", ct);
         if (added == 0) return false;
 
         // Consistent lock ordering prevents simultaneous results taking opposite locks.

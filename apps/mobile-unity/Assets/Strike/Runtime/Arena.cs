@@ -91,7 +91,7 @@ namespace Strike.Mobile
             if(!string.IsNullOrEmpty((string)evt["error"]))
             {
                 notice=((string)evt["error"]).Replace('_',' ');
-                if(screen=="Restoring")screen="Offline";
+                if(screen=="Restoring"||notice=="invalid session"||notice=="session in use")screen="Offline";
                 return;
             }
             if(!(evt["snapshot"] is JObject snap))return;
@@ -145,7 +145,10 @@ namespace Strike.Mobile
         void Update()
         {
             if(session?.Online==true&&Time.unscaledTime-sent>8&&!busy&&screen!="Offline")
-            {sent=Time.unscaledTime;Send("HEARTBEAT");}
+            {
+                sent=Time.unscaledTime;
+                if(session.RenewalDue)Run(session.Renew);else Send("HEARTBEAT");
+            }
             if(Keyboard.current?.escapeKey.wasPressedThisFrame==true)Exit();
             if(Active&&!simulation)Scan();else StopCamera();
         }

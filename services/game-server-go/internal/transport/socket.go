@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -16,6 +17,7 @@ import (
 )
 
 type Gateway struct {
+	open  atomic.Int64
 	Root  context.Context
 	Hub   *lobby.Hub
 	API   string
@@ -28,6 +30,12 @@ var release = redis.NewScript(`if redis.call('get',KEYS[1])==ARGV[1] then return
 var renew = redis.NewScript(`if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('expire',KEYS[1],40) end; return 0`)
 
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if g.open.Add(1) > 4096 {
+		g.open.Add(-1)
+		http.Error(w, "busy", 503)
+		return
+	}
+	defer g.open.Add(-1)
 	conn, e := websocket.Accept(w, r, nil)
 	if e != nil {
 		return
@@ -80,9 +88,16 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var leaseKey, leaseID, access string
 	var lastCheck time.Time
 	budget := 0
-	timeout := 5 * time.Second
+	authBy := time.Now().Add(5 * time.Second)
 	for {
-		read, stop := context.WithTimeout(ctx, timeout)
+		deadline := authBy
+		if peer != nil {
+			deadline = time.Now().Add(25 * time.Second)
+			if expires.Before(deadline) {
+				deadline = expires
+			}
+		}
+		read, stop := context.WithDeadline(ctx, deadline)
 		kind, body, err := conn.Read(read)
 		stop()
 		if err != nil || kind != websocket.MessageText {
@@ -99,7 +114,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		c := &pb.Command{}
 		if protojson.Unmarshal(body, c) != nil || c.Version != 1 || c.Seq <= seq || len(c.EventId) < 1 || len(c.EventId) > 64 {
-			send(&pb.Event{Type: pb.Kind_ERROR, Error: "invalid_or_replayed"})
+			id := c.EventId
+			if len(id) > 64 {
+				id = ""
+			}
+			send(&pb.Event{Type: pb.Kind_ERROR, Error: "invalid_or_replayed", ReplyTo: id})
 			continue
 		}
 		seq = c.Seq
@@ -128,7 +147,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			expires = claims.ExpiresAt.Time
 			access = c.Token
 			lastCheck = now
-			timeout = 25 * time.Second
+
 			peer = &lobby.Peer{ID: claims.Subject, Name: claims.Name, Done: ctx.Done(), Send: send, Close: cancel}
 			send(&pb.Event{Type: c.Type, PlayerId: peer.ID, ReplyTo: c.EventId})
 			continue
@@ -149,6 +168,16 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			lastLease = now
 		}
 		switch c.Type {
+		case pb.Kind_AUTHENTICATE:
+			claims, ok := validation.Verify(c.Token, g.Key)
+			if !ok || claims.Subject != peer.ID || !g.active(ctx, c.Token) {
+				fail("invalid_session")
+				return
+			}
+			expires = claims.ExpiresAt.Time
+			access = c.Token
+			lastCheck = now
+			send(&pb.Event{Type: pb.Kind_HEARTBEAT, ReplyTo: c.EventId})
 		case pb.Kind_HEARTBEAT:
 			send(&pb.Event{Type: c.Type, ReplyTo: c.EventId})
 		case pb.Kind_LOBBY_CREATE, pb.Kind_LOBBY_JOIN, pb.Kind_RECONNECT:
@@ -162,6 +191,9 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			a, reason := g.Hub.Find(ctx, c)
+			if reason != "" && c.Type == pb.Kind_LOBBY_CREATE {
+				g.Hub.Metrics.CreateFailures.Add(1)
+			}
 			if reason != "" {
 				fail(reason)
 				continue

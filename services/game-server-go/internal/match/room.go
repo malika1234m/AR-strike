@@ -32,7 +32,13 @@ type Room struct {
 }
 
 func Settings(in *pb.Settings) (*pb.Settings, bool) {
-	c := &pb.Settings{Capacity: in.GetCapacity(), Seconds: in.GetSeconds(), Limit: in.GetLimit(), Protection: in.GetProtection(), FriendlyFire: in.GetFriendlyFire()}
+	c := &pb.Settings{Mode: in.GetMode(), Capacity: in.GetCapacity(), Seconds: in.GetSeconds(), Limit: in.GetLimit(), Protection: in.GetProtection(), FriendlyFire: in.GetFriendlyFire()}
+	if c.Mode == "" {
+		c.Mode = "TDM"
+	}
+	if strategy(c.Mode) == nil || (c.Mode == "MEDIC" && c.FriendlyFire) {
+		return nil, false
+	}
 	if c.Capacity == 0 {
 		c.Capacity = 8
 	}
@@ -48,7 +54,7 @@ func Settings(in *pb.Settings) (*pb.Settings, bool) {
 	return c, c.Capacity >= 2 && c.Capacity <= 16 && c.Seconds >= 30 && c.Seconds <= 1800 && c.Limit >= 1 && c.Limit <= 100 && c.Protection >= 1 && c.Protection <= 10
 }
 func New(code string, c *pb.Settings, now time.Time) *Room {
-	return &Room{Mode: NewMode(), ID: uuid.NewString(), State: &pb.Snapshot{Code: code, Phase: Created, Settings: c}, Members: make(map[string]*player.Member), Changed: now}
+	return &Room{Mode: strategy(c.Mode), ID: uuid.NewString(), State: &pb.Snapshot{Code: code, Phase: Created, Settings: c}, Members: make(map[string]*player.Member), Changed: now}
 }
 func (r *Room) Lobby() bool {
 	return r.State.Phase == Created || r.State.Phase == Waiting || r.State.Phase == Ready
@@ -154,6 +160,9 @@ func (r *Room) Leave(id string, permanent bool, now time.Time) {
 		return
 	}
 	s := r.State
+	if s.Phase == Completed || s.Phase == Closed {
+		return
+	}
 	if s.Phase == Countdown {
 		s.Phase = Waiting
 		s.Remaining = 0
@@ -210,6 +219,12 @@ func (r *Room) Apply(id string, c *pb.Command, now time.Time) string {
 	if !m.Remember(c.EventId) {
 		return "duplicate"
 	}
+	if s.Phase == Countdown && c.Type == pb.Kind_PLAYER_READY && !c.Ready {
+		m.Move(player.Waiting)
+		s.Remaining = 0
+		r.checkReady()
+		return ""
+	}
 	r.Tick(now)
 	if !r.Lobby() {
 		return r.play(m, c, now)
@@ -251,6 +266,7 @@ func (r *Room) Apply(id string, c *pb.Command, now time.Time) string {
 			return "invalid_settings"
 		}
 		s.Settings = v
+		r.Mode = strategy(v.Mode)
 		for _, p := range r.Members {
 			p.Move(player.Waiting)
 		}

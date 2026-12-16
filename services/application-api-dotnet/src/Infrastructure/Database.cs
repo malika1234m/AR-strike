@@ -18,6 +18,7 @@ public class Database(DbContextOptions<Database> options) : DbContext(options)
     public DbSet<Unlock> PlayerAchievements => Set<Unlock>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Audit> AuditLogs => Set<Audit>();
+    public DbSet<Friendship> Friends => Set<Friendship>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -45,8 +46,12 @@ public class Database(DbContextOptions<Database> options) : DbContext(options)
         b.Entity<Unlock>().HasOne<Achievement>().WithMany().HasForeignKey(x => x.AchievementId);
         b.Entity<Report>().HasOne<User>().WithMany().HasForeignKey(x => x.Author);
         b.Entity<Report>().HasOne<User>().WithMany().HasForeignKey(x => x.Subject);
+        b.Entity<Report>().HasIndex(x => x.Created);
+        b.Entity<Friendship>().HasKey(x => new { x.Sender, x.Recipient });
+        b.Entity<Friendship>().HasOne<User>().WithMany().HasForeignKey(x => x.Sender);
+        b.Entity<Friendship>().HasOne<User>().WithMany().HasForeignKey(x => x.Recipient);
         b.Entity<Audit>().HasIndex(x => x.Created);
-        b.Entity<Mode>().HasData(new Mode(1, "Team Deathmatch"));
+        b.Entity<Mode>().HasData(new Mode(1, "Team Deathmatch"), new Mode(2, "Medic"), new Mode(3, "Energy Hunt"));
         b.Entity<Season>().HasData(new Season(1, "Launch", DateTime.UnixEpoch));
         b.Entity<Achievement>().HasData(new Achievement(1, "First match"), new Achievement(2, "First victory"));
     }

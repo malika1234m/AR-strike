@@ -10,11 +10,51 @@ import (
 // Mode decides team scoring. The room owns time, admission and the player FSM.
 type Mode interface {
 	Point(*pb.Snapshot, *pb.Player)
+	Support(*pb.Player, *pb.Player) bool
+	Collect(*pb.Snapshot, *pb.Player) bool
 	Winner(*pb.Snapshot) string
 }
 type TeamDeathmatch struct{}
 
-func NewMode() Mode { return TeamDeathmatch{} }
+type Medic struct{ TeamDeathmatch }
+type EnergyHunt struct{ TeamDeathmatch }
+
+func strategy(name string) Mode {
+	switch name {
+	case "", "TDM":
+		return TeamDeathmatch{}
+	case "MEDIC":
+		return Medic{}
+	case "ENERGY":
+		return EnergyHunt{}
+	}
+	return nil
+}
+func (TeamDeathmatch) Support(*pb.Player, *pb.Player) bool   { return false }
+func (TeamDeathmatch) Collect(*pb.Snapshot, *pb.Player) bool { return false }
+func (Medic) Support(actor, target *pb.Player) bool {
+	if target.Health >= 100 {
+		return false
+	}
+	target.Health = min(100, target.Health+25)
+	actor.Assists++
+	return true
+}
+func (EnergyHunt) Point(*pb.Snapshot, *pb.Player) {}
+func (EnergyHunt) Collect(s *pb.Snapshot, p *pb.Player) bool {
+	if !p.Boost {
+		return false
+	}
+	p.Boost = false
+	p.Energy = min(10, p.Energy+3)
+	p.Tokens++
+	if p.Team == "RED" {
+		s.Red++
+	} else {
+		s.Blue++
+	}
+	return true
+}
 func (TeamDeathmatch) Point(s *pb.Snapshot, target *pb.Player) {
 	if target.Team == "BLUE" {
 		s.Red++
@@ -46,7 +86,10 @@ func (r *Room) finish(now time.Time) {
 	r.Changed = now
 	best := -1
 	for _, p := range s.Players {
-		value := int(p.Eliminations)*100000 + int(p.Tags)
+		value := int(p.Eliminations+p.Tokens)*100000 + int(p.Tags+p.Assists)
+		if s.Settings.Mode == "ENERGY" {
+			value = int(p.Tokens)*100000 + int(p.Tags)
+		}
 		if value > best {
 			best = value
 			s.Mvp = p.Id
@@ -103,6 +146,9 @@ func (r *Room) advance(now time.Time) {
 			m.Energy = 10
 			m.Protected = t + time.Duration(s.Settings.Protection)*time.Second
 		}
+		if s.Settings.Mode == "ENERGY" && t >= m.NextToken && m.State == player.Active {
+			m.Boost = true
+		}
 		m.Respawn = left(m.Revive - t)
 		m.Shield = left(m.Protected - t)
 	}
@@ -137,6 +183,16 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 	if t < m.NextAction {
 		return "cooldown"
 	}
+	if c.Type == pb.Kind_COLLECT {
+		if !r.Mode.Collect(s, m.Player) {
+			return "token_unavailable"
+		}
+		m.NextToken = t + 10*time.Second
+		if max(s.Red, s.Blue) >= s.Settings.Limit {
+			r.finish(now)
+		}
+		return ""
+	}
 	if c.Type == pb.Kind_RECHARGE {
 		m.Energy = 10
 		m.NextAction = t + 1500*time.Millisecond
@@ -160,6 +216,9 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 	}
 	if target == nil || target == m || target.State != player.Active {
 		return "invalid_marker"
+	}
+	if target.Team == m.Team && r.Mode.Support(m.Player, target.Player) {
+		return ""
 	}
 	if target.Team == m.Team && !s.Settings.FriendlyFire {
 		return "same_team"
@@ -185,9 +244,9 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 }
 func (r *Room) Result() *pb.Result {
 	s := r.State
-	v := &pb.Result{MatchId: r.ID, Red: s.Red, Blue: s.Blue, Mvp: s.Mvp}
+	v := &pb.Result{Mode: s.Settings.Mode, MatchId: r.ID, Red: s.Red, Blue: s.Blue, Mvp: s.Mvp}
 	for _, p := range s.Players {
-		v.Players = append(v.Players, &pb.Participant{Id: p.Id, Team: p.Team, Attempts: p.Attempts, Tags: p.Tags, Eliminations: p.Eliminations})
+		v.Players = append(v.Players, &pb.Participant{Assists: p.Assists, Tokens: p.Tokens, Id: p.Id, Team: p.Team, Attempts: p.Attempts, Tags: p.Tags, Eliminations: p.Eliminations})
 	}
 	return v
 }

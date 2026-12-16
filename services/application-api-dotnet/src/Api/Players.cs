@@ -14,12 +14,7 @@ public static class Players
     public static void MapPlayers(this WebApplication app)
     {
         var api = app.MapGroup("/api/v1").RequireAuthorization();
-        api.MapGet("/players/me", async (Database db, ClaimsPrincipal viewer) =>
-            await db.Users.Where(u => u.Id == viewer.Id()).Select(u => new
-            {
-                u.Id, u.Username, u.Role, u.Profile, u.Stats, Level = 1 + u.Stats.Xp / 250,
-                Accuracy = u.Stats.Attempts == 0 ? 0 : (double)u.Stats.Tags / u.Stats.Attempts
-            }).SingleAsync());
+        api.MapSocial();
         api.MapPut("/players/me", async (Database db, ClaimsPrincipal viewer, Preferences input) =>
         {
             if (input.Avatar is not ("orbit" or "nova" or "comet")) return Results.BadRequest();
@@ -57,7 +52,7 @@ public static class Players
             (from p in db.MatchParticipants join g in db.Matches on p.GameId equals g.Id
              join o in db.MatchResults on p.GameId equals o.GameId
              where p.UserId == viewer.Id() orderby g.Completed descending
-             select new { g.Id, g.Completed, o.Red, o.Blue, o.Mvp, p.Team, p.Xp }).Take(50).ToListAsync());
+             select new { g.Id, g.ModeId, g.Completed, o.Red, o.Blue, o.Mvp, p.Team, p.Xp }).Take(50).ToListAsync());
         api.MapGet("/matches/{id:guid}", async (Guid id, Database db, ClaimsPrincipal viewer) =>
         {
             if (!await db.MatchParticipants.AnyAsync(p => p.GameId == id && p.UserId == viewer.Id()))
@@ -76,18 +71,12 @@ public static class Players
         var admin = api.MapGroup("/admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
         admin.MapGet("/live", async (IHttpClientFactory factory, CancellationToken ct) =>
             Results.Content(await factory.CreateClient("game").GetStringAsync("/internal/live", ct), "application/json"));
-        admin.MapGet("/summary", async (Database db) => new
-        {
-            Completed = await db.Matches.CountAsync(),
-            Reports = await db.Reports.OrderByDescending(x => x.Created).Take(30).ToListAsync(),
-            Accounts = await db.Users.OrderByDescending(x => x.Created).Take(100)
-                .Select(x => new { x.Id, x.Username, x.Suspended, x.Role }).ToListAsync()
-        });
+        admin.MapGet("/summary", Operations.Summary);
         admin.MapPut("/accounts/{id:guid}", async (Guid id, Moderation action, Database db, ClaimsPrincipal viewer) =>
         {
             await using var tx = await db.Database.BeginTransactionAsync();
-            var target = await db.Users.SingleOrDefaultAsync(u => u.Id == id && u.Role != "Admin");
-            if (target == null) return Results.NotFound();
+            var target = await Auth.LockUser(db,id);
+            if (target == null || target.Role == "Admin") return Results.NotFound();
             target.Suspended = action.Suspended;
             if (action.Suspended) await db.RefreshTokens.Where(s => s.UserId == id).ExecuteDeleteAsync();
             db.AuditLogs.Add(new Audit(Guid.NewGuid(), viewer.Id(), action.Suspended ? "suspend" : "restore", id, DateTime.UtcNow));
