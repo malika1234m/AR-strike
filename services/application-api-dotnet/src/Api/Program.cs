@@ -1,3 +1,4 @@
+using Strike.Api;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Strike.Infrastructure;
@@ -24,6 +25,7 @@ var connection = new NpgsqlConnectionStringBuilder
     Database = "strike", Username = "strike", Password = config["DB_PASSWORD"] ?? File.ReadAllText("/db/password").Trim()
 };
 builder.Services.AddDbContext<Database>(o => o.UseNpgsql(connection.ConnectionString));
+builder.Services.AddSecurity();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 var app = builder.Build();
@@ -32,6 +34,10 @@ using (var scope = app.Services.CreateScope())
 if (args is ["migrate"]) return 0;
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapAuth();
 app.MapOpenApi();
 app.MapGet("/health/live", () => Results.Ok());
 app.MapGet("/health/ready", async (Database db, CancellationToken ct) =>

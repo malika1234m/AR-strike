@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/malika1234m/AR-strike/services/game-server-go/internal/config"
+	"github.com/malika1234m/AR-strike/services/game-server-go/internal/lobby"
+	"github.com/malika1234m/AR-strike/services/game-server-go/internal/transport"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -29,6 +31,8 @@ func main() {
 	cache := redis.NewClient(&redis.Options{Addr: config.Value("REDIS_ADDR", "redis:6379"), MaxRetries: 1, ContextTimeoutEnabled: true})
 	defer cache.Close()
 	mux := http.NewServeMux()
+	hub := lobby.New(ctx, cache, config.Value("INSTANCE_ID", "arena-1"), config.Interval())
+	mux.Handle("GET /ws/v1", &transport.Gateway{Root: ctx, Hub: hub, Key: []byte(config.Secret("JWT_KEY", "/auth/jwt")), Cache: cache})
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
 		c, cancel := context.WithTimeout(r.Context(), time.Second)
