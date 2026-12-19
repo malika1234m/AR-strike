@@ -50,12 +50,19 @@ namespace Strike.Mobile
 
         public bool Fresh(double now) => Marker != null && now >= last && now - last <= Lifetime;
 
+        public static bool Solo(string mode) => mode=="FFA" || mode=="GUN";
+
+        public static bool CanPlay(JObject state, JToken self) =>
+            (string)state?["phase"]=="IN_PROGRESS" && (bool?)state["paused"]==false &&
+            (bool?)state["intermission"]!=true && (string)self?["state"]=="ACTIVE" &&
+            (int?)self["health"]>0;
+
         public static bool Eligible(JToken self, JToken other, JToken settings)
         {
             if (self == null || other == null || settings == null ||
                 (string)self["id"] == (string)other["id"] || (string)other["state"] != "ACTIVE" ||
-                !BadgeDetector.Valid((string)other["marker"])) return false;
-            if ((string)self["team"] != (string)other["team"]) return (int?)other["shield"] == 0;
+                !((int?)other["health"]>0) || !BadgeDetector.Valid((string)other["marker"])) return false;
+            if (Solo((string)settings["mode"]) || (string)self["team"] != (string)other["team"]) return (int?)other["shield"] == 0;
             if ((string)settings["mode"] == "MEDIC") return (int?)other["health"] < 100;
             return (bool?)settings["friendlyFire"] == true && (int?)other["shield"] == 0;
         }
@@ -63,9 +70,8 @@ namespace Strike.Mobile
         // Recheck the current authoritative view after scanning and again at input time.
         public JToken Target(JObject state, JToken self, double now)
         {
-            if (!Stable || !Fresh(now) || self == null || (string)self["state"] != "ACTIVE" ||
-                (int?)self["energy"] <= 0 || (string)state?["phase"] != "IN_PROGRESS" ||
-                (bool?)state["paused"] != false || !(state["players"] is JArray players)) return null;
+            if (!Stable || !Fresh(now) || !CanPlay(state,self) || !((int?)self["energy"]>0) ||
+                (string)state["operatorId"]==(string)self["id"] || !(state["players"] is JArray players)) return null;
             foreach (var other in players)
                 if ((string)other["marker"] == Marker && Eligible(self, other, state["settings"])) return other;
             return null;

@@ -18,13 +18,13 @@ The portable client and badge tests run under .NET. Unity import, device permiss
 1. Everyone joins the same private room with the same client revision. The server assigns each player a new 16-character hexadecimal marker. The invitation QR only joins a room. The **Badge** panel displays a different, player-specific pattern.
 2. Tap the badge to save a 600 × 600 PNG in the app's persistent data directory. Retrieve it using the device's development file tools or take a screenshot of the badge panel. Print with the white margin intact or put it on a separate display. Use one print per participating player. Only use your current room's badge. Delete old exports after play. Legacy 9 × 9 badges do not work with the new scanner.
 3. For a two-phone check without printing, the receiving player can select **My badge** during play. Their camera stops and their health stays visible. They can still receive hits. Tap **Back** to return to camera mode. Use separate prints when both players need simultaneous camera access.
-4. Obtain everyone's agreement and choose a clear, supervised space. Walk only. Stop when unsafe. Check consent and safety, ready both teams and start from the host.
+4. Obtain everyone's agreement and choose a clear, supervised space. Walk only. Stop when unsafe. Check consent and safety, ready all participants and start from the host.
 
 ### Live capture and feedback
 
 The game requests camera access during active play. The Android build hook adds CAMERA if needed and defers permission prompts. The iOS build hook supplies a camera purpose string when empty. Verify the merged Android manifest and exported Info.plist. If denied, enable access in system settings and press **Retry camera**. If no rear camera is available, use the badge panel or exit. No switch to the selfie camera occurs.
 
-Center one eligible badge and wait for **LOCKED**. Tap **FIRE** once. An outgoing light pulse represents the request. Only the server response confirms a hit. A successful opposing tag costs one energy and removes 25 HP. The recipient gets an HP change, edge flash, sound and optional vibration. The fourth unprotected hit triggers temporary elimination or ends the match. In Medic mode an injured teammate receives **RESTORE** instead. Pause stops local capture, while host pause also stops match time. Exit disconnects immediately.
+Center one eligible badge and wait for **LOCKED**. Tap **FIRE** once. An outgoing light pulse represents the request. Only the server response confirms a hit. A standard opposing tag costs one energy and removes 25 HP. Gun Game shows each stage’s damage on screen. The recipient gets an HP change, edge flash, sound and optional vibration. A living player regains 10 HP at five seconds without damage and every second afterward. Zero HP stops capture. The camera stays off until a timed respawn or the next Search and Destroy round. See [mode rules](GAME_DESIGN_DOCUMENT.md). In Medic mode an injured teammate receives **RESTORE** instead. Pause stops local capture, while host pause also stops match time. Exit disconnects immediately.
 
 ### What the detector checks
 

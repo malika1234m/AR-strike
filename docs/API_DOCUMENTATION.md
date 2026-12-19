@@ -9,7 +9,7 @@ Use the same-origin gateway and prefix paths with /api/v1. OpenAPI is served at 
 | GET session | 204 only for a current subject, role and session |
 | GET, PUT, DELETE players/me | Card, daily and weekly play, awards, recent XP and mutual online count. PUT accepts avatar and haptics. Delete removes the current account. |
 | GET players/{id}/stats, game-modes, achievements, leaderboards | Authenticated views. Optional integer season filter on rankings. |
-| GET matches/history, matches/{id} | Latest 50 or participant-scoped detail |
+| GET matches/history, matches/{id} | Latest 50 or participant-scoped detail. History includes modeId, team, eliminations and nullable soloWinner. Solo records have zero team scores. |
 | POST invitations | Eight uppercase base32 characters in code. Returns QR rows with modules encoded as 1 or 0. Does not confer room access. |
 | GET friends, POST or DELETE friends/{id} | Up to 100 relations. Reciprocal POST accepts. Only mutual contacts reveal presence. DELETE removes either direction. |
 | POST reports | Subject GUID and 3–500 character reason |

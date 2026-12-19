@@ -21,3 +21,9 @@ With the test stack running, use the live variant.
     dotnet run --project tests/integration
 
 Three guests join a room. A synthetic view starts with an off-center badge, then two centered frames are submitted to the same decoder and lock policy as the Unity runtime. A tags B, then B selects C with A also visible. The test checks each recipient's own WebSocket snapshot, the shooter's acknowledgement, the bystander's unchanged HP and the absence of duplicate impact feedback. It does not run the Unity Editor, capture camera frames or generate OS permission prompts.
+
+## Mode and recovery checks
+
+Run `go test -race ./internal/match` from services/game-server-go. A controlled match clock covers the two-minute lockout, interrupted recovery, paused timers, role swaps, reconnect while eliminated, late commands, interruptions during planting and defusing, individual ties and all five emitter stages.
+
+Run `make integration` from the root against a test stack. The two guests continue from Team Deathmatch through Free-for-All, Search and Destroy and Gun Game. The tests use real server clocks with the shortest timed respawn for repeated eliminations. Allow about two minutes for these matches. They check recipient HP, recovery, objective actions and stored history. The C# suite separately checks camera eligibility and uses synthetic frames. Complete the [physical tests](PHYSICAL_DEVICE_TEST_MATRIX.md) before a device release.

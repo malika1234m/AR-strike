@@ -83,7 +83,7 @@ internal static class CameraChecks
         Check(!ready.Stable && ready.Marker==null,"lost target");
         ready.Observe(new[]{new BadgeReading(Key,240,160,50,.9f),new BadgeReading(Second,240,160,50,.9f)},W,H,14,1.19);
         Check(ready.Marker==null,"ambiguous center");
-        var self=new JObject {["id"]="a", ["team"]="RED", ["state"]="ACTIVE",["energy"]=10};
+        var self=new JObject {["id"]="a", ["team"]="RED", ["state"]="ACTIVE",["health"]=100,["energy"]=10};
         var other=new JObject {["id"]="b", ["marker"]=Second, ["team"]="BLUE", ["state"]="ACTIVE",["shield"]=0,["health"]=75};
         var settings=new JObject {["mode"]="TDM"};
         var state=new JObject {["phase"]="IN_PROGRESS",["paused"]=false,["settings"]=settings,["players"]=new JArray(self,other)};
@@ -97,6 +97,29 @@ internal static class CameraChecks
             Check(ready.Target(state,self,2.1)==null,"late change "+field);
             item[field]=original;
         }
+        Blocked(state,"intermission",true);Blocked(state,"operatorId","a");
+        Blocked(self,"health",0);Blocked(other,"health",0);
+        foreach(string mode in new[]{"FFA","GUN"})
+        {
+            settings["mode"]=mode;
+            other["team"]=self["team"]="SOLO";
+            Check(ready.Target(state,self,2.1)==other,"solo badge rejected");
+            Blocked(other,"shield",1);
+        }
+        settings["mode"]="SND";
+        self["team"]="RED";
+        other["team"]="BLUE";
+        foreach(string inactive in new[]{"ELIMINATED","RESPAWNING","SPECTATING","DISCONNECTED"})
+        {
+            self["state"]=inactive;
+            Check(!Aim.CanPlay(state,self) && ready.Target(state,self,2.1)==null,"camera allowed while "+inactive);
+        }
+        self["state"]="ACTIVE";
+        state["intermission"]=true;
+        Check(!Aim.CanPlay(state,self),"round break left camera running");
+        state["intermission"]=false;
+        Check(Aim.CanPlay(state,self),"fresh round blocked camera");
+        settings["mode"]="TDM";
         Blocked(other,"team","RED");Blocked(other,"state","ELIMINATED");Blocked(other,"shield",2);
         Blocked(other,"marker",Key);Blocked(self,"state","RESPAWNING");Blocked(self,"energy",0);
         Blocked(state,"paused",true);Blocked(state,"phase","COMPLETED");

@@ -52,7 +52,7 @@ public static class Players
             (from p in db.MatchParticipants join g in db.Matches on p.GameId equals g.Id
              join o in db.MatchResults on p.GameId equals o.GameId
              where p.UserId == viewer.Id() orderby g.Completed descending
-             select new { g.Id, g.ModeId, g.Completed, o.Red, o.Blue, o.Mvp, p.Team, p.Xp }).Take(50).ToListAsync());
+             select new { g.Id, g.ModeId, g.Completed, o.Red, o.Blue, o.Mvp, o.SoloWinner, p.Team, p.Eliminations, p.Xp }).Take(50).ToListAsync());
         api.MapGet("/matches/{id:guid}", async (Guid id, Database db, ClaimsPrincipal viewer) =>
         {
             if (!await db.MatchParticipants.AnyAsync(p => p.GameId == id && p.UserId == viewer.Id()))

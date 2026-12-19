@@ -23,16 +23,18 @@ namespace Strike.Mobile
         bool showBadge, pendingShot;
         string feedback;
         bool Playing => Active && !showBadge && session?.Online==true;
-        int capacity=8, seconds=600, score=30, practice, epoch;
+        int capacity=8, seconds=600, score=30, respawn=120, practice, epoch;
         string mode="TDM";
         Vector2 scroll;
         AudioSource fx;
         bool Host => session!=null && (string)state?["host"]==session.Id;
         string Phase => (string)state?["phase"];
         bool Live => Phase=="IN_PROGRESS" && !localPause && !(bool)state["paused"];
-        bool Active => Live && (string)self?["state"]=="ACTIVE" && screen=="Room";
+        bool Active => !localPause && screen=="Room" && Aim.CanPlay(state,self);
+        bool Operating => (string)state?["operatorId"]==session?.Id && session?.Id!=null;
+        bool Won => (string)state["winner"]==(Aim.Solo((string)state["settings"]["mode"])?session.Id:(string)self["team"]);
         JToken Target => state?["players"]?.FirstOrDefault(p =>
-            (string)p["team"]!=(string)self?["team"] && Aim.Eligible(self,p,state["settings"]));
+            (Aim.Solo((string)state["settings"]["mode"]) || (string)p["team"]!=(string)self?["team"]) && Aim.Eligible(self,p,state["settings"]));
 
         void Awake()
         {
@@ -117,6 +119,12 @@ namespace Strike.Mobile
             var oldClock=(int?)state?["remaining"];
             var oldHost=(string)state?["host"];
             var sum=(int?)state?["red"]+(int?)state?["blue"];
+            if ((int?)state?["round"]!=(int?)snap["round"] || (bool?)snap["intermission"]==true)
+            {
+                StopCamera();
+                pendingShot=false;
+                nextAction=0;
+            }
             state=snap;
             self=snap["players"].FirstOrDefault(p=>(string)p["id"]==session.Id);
             if(self==null){ReturnHome();return;}
@@ -131,6 +139,13 @@ namespace Strike.Mobile
                 impactUntil=Time.unscaledTime+.7f;
                 if((string)self["state"]!="ELIMINATED")Confirm(11);
             }
+            if(phase=="IN_PROGRESS" && Phase=="IN_PROGRESS" && (string)snap["settings"]["mode"]=="GUN"
+                && (string)previous?["blaster"]!=(string)self["blaster"])
+            {
+                feedback="NEW   /   "+(string)self["blaster"];
+                feedbackUntil=Time.unscaledTime+1.4f;
+                Cue(10);
+            }
             if((string)previous?["team"]!=(string)self["team"])Cue(2);
             if(oldHost!=null&&Host&&oldHost!=session.Id)notice="You now host this room";
             if(Phase=="COUNTDOWN"&&oldClock!=(int)snap["remaining"])Cue(1);
@@ -144,7 +159,7 @@ namespace Strike.Mobile
             }
             if((int?)previous?["shield"]==0&&(int)self["shield"]>0)Cue(5);
             if((int?)previous?["energy"]<10&&(int)self["energy"]==10)Cue(4);
-            if(Phase=="COMPLETED"&&phase!=Phase)Cue((string)self["team"]==(string)snap["winner"]?8:9);
+            if(Phase=="COMPLETED"&&phase!=Phase)Cue(Won?8:9);
         }
         void Confirm(int id=3)
         {

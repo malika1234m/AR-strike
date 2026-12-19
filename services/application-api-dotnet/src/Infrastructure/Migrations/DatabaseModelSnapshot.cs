@@ -183,6 +183,21 @@ namespace Strike.Infrastructure.Migrations
                         {
                             Id = 3,
                             Name = "Energy Hunt"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Search and Destroy"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Free-for-All"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Gun Game"
                         });
                 });
 
@@ -200,9 +215,14 @@ namespace Strike.Infrastructure.Migrations
                     b.Property<int>("Red")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SoloWinner")
+                        .HasColumnType("uuid");
+
                     b.HasKey("GameId");
 
                     b.HasIndex("Mvp");
+
+                    b.HasIndex("SoloWinner");
 
                     b.ToTable("MatchResults");
                 });
@@ -442,6 +462,11 @@ namespace Strike.Infrastructure.Migrations
                     b.HasOne("Strike.Domain.User", null)
                         .WithMany()
                         .HasForeignKey("Mvp")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Strike.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("SoloWinner")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

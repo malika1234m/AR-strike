@@ -26,11 +26,11 @@ var next = map[string][]string{
 
 type Member struct {
 	*pb.Player
-	NextToken, NextAction, Revive, Protected time.Duration
-	Previous                                 string
-	Offline                                  time.Time
-	seen                                     [256]string
-	cursor                                   int
+	NextToken, NextAction, Revive, Protected, NextHeal time.Duration
+	Previous                                           string
+	Offline                                            time.Time
+	seen                                               [256]string
+	cursor                                             int
 }
 
 func (m *Member) Move(state string) bool {

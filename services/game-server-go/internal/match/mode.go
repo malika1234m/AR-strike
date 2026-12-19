@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Mode decides team scoring. The room owns time, admission and the player FSM.
+// Mode decides scoring. The room owns time, admission and the player FSM.
 type Mode interface {
 	Point(*pb.Snapshot, *pb.Player)
 	Support(*pb.Player, *pb.Player) bool
@@ -23,6 +23,12 @@ func strategy(name string) Mode {
 	switch name {
 	case "", "TDM":
 		return TeamDeathmatch{}
+	case "SND":
+		return SearchDestroy{}
+	case "FFA":
+		return FreeForAll{}
+	case "GUN":
+		return GunGame{}
 	case "MEDIC":
 		return Medic{}
 	case "ENERGY":
@@ -125,11 +131,19 @@ func (r *Room) advance(now time.Time) {
 			return
 		}
 		s.Phase = Playing
-		for _, m := range r.Members {
-			m.Move(player.Active)
-			m.Health = 100
-			m.Energy = 10
+		if s.Settings.Mode == "SND" {
+			r.beginRound(0)
+		} else {
+			for _, m := range r.Members {
+				m.Move(player.Active)
+				m.Health, m.Energy = 100, 10
+				equip(m.Player, s.Settings.Mode)
+			}
 		}
+	}
+	if s.Settings.Mode == "SND" {
+		r.advanceRound(t, now)
+		return
 	}
 	s.Remaining = left(time.Duration(s.Settings.Seconds)*time.Second - t)
 	if s.Remaining == 0 {
@@ -137,7 +151,7 @@ func (r *Room) advance(now time.Time) {
 		return
 	}
 	for _, m := range r.Members {
-		if m.State == player.Eliminated && m.Revive-t <= 9*time.Second {
+		if m.State == player.Eliminated && m.Revive-t <= time.Duration(s.Settings.RespawnSeconds-1)*time.Second {
 			m.Move(player.Respawning)
 		}
 		if m.State == player.Respawning && t >= m.Revive {
@@ -149,6 +163,7 @@ func (r *Room) advance(now time.Time) {
 		if s.Settings.Mode == "ENERGY" && t >= m.NextToken && m.State == player.Active {
 			m.Boost = true
 		}
+		heal(m, t)
 		m.Respawn = left(m.Revive - t)
 		m.Shield = left(m.Protected - t)
 	}
@@ -172,16 +187,35 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 		}
 		return ""
 	}
-	if s.Paused || m.State != player.Active {
+	if s.Paused || s.Intermission || m.State != player.Active || m.Health <= 0 {
 		return "inactive"
 	}
-	if c.Type == pb.Kind_SPECTATE {
-		m.Move(player.Spectating)
-		return ""
+	if s.Settings.Mode == "SND" && c.Round != s.Round {
+		return "wrong_round"
 	}
 	t := r.elapsed(now)
+	if c.Type == pb.Kind_SPECTATE {
+		m.Move(player.Spectating)
+		if s.OperatorId == m.Id {
+			r.cancelAction()
+		}
+		if s.Settings.Mode == "SND" {
+			r.checkSides(t, now)
+		}
+		return ""
+	}
+	if c.Type == pb.Kind_CANCEL_OBJECTIVE && s.OperatorId == m.Id {
+		r.cancelAction()
+		return ""
+	}
+	if s.OperatorId == m.Id {
+		return "channeling"
+	}
 	if t < m.NextAction {
 		return "cooldown"
+	}
+	if c.Type == pb.Kind_PLANT || c.Type == pb.Kind_DEFUSE {
+		return r.interact(m, c, t)
 	}
 	if c.Type == pb.Kind_COLLECT {
 		if !r.Mode.Collect(s, m.Player) {
@@ -206,7 +240,7 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 	}
 	m.Energy--
 	m.Attempts++
-	m.NextAction = t + 350*time.Millisecond
+	m.NextAction = t + time.Duration(m.RecoveryMs)*time.Millisecond
 	var target *player.Member
 	for _, p := range r.Members {
 		if p.Marker == c.Marker {
@@ -218,28 +252,19 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 		return "invalid_marker"
 	}
 	if target.Team == m.Team && r.Mode.Support(m.Player, target.Player) {
+		if target.Health == 100 {
+			target.HealIn = 0
+			target.NextHeal = 0
+		}
 		return ""
 	}
-	if target.Team == m.Team && !s.Settings.FriendlyFire {
+	if !solo(s.Settings.Mode) && target.Team == m.Team && !s.Settings.FriendlyFire {
 		return "same_team"
 	}
 	if target.Protected > t {
 		return "protected"
 	}
-	m.Tags++
-	target.Health -= 25
-	if target.Health == 0 {
-		target.Move(player.Eliminated)
-		target.Revive = t + 10*time.Second
-		target.Respawn = 10
-		r.Mode.Point(s, target.Player)
-		if target.Team != m.Team {
-			m.Eliminations++
-		}
-		if max(s.Red, s.Blue) >= s.Settings.Limit {
-			r.finish(now)
-		}
-	}
+	r.damage(m, target, t, now)
 	return ""
 }
 func (r *Room) Result() *pb.Result {

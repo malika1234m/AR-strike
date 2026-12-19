@@ -20,7 +20,7 @@ api_pid=$!
 game_pid=$!
 ```
 
-Use a private development host. The native API listens on 5011 and the internal RPC on 5010. Block external access. The database migrates at startup and seeds the launch season, three team modes and two achievements. The examples work in the same shell after both readiness checks succeed.
+Use a private development host. The native API listens on 5011 and the internal RPC on 5010. Block external access. The database migrates at startup and seeds the launch season, four team modes, two solo modes and two achievements. The examples work in the same shell after both readiness checks succeed.
 
 ```sh
 curl -fsS "$API/health/ready"

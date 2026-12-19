@@ -38,6 +38,7 @@ public class Database(DbContextOptions<Database> options) : DbContext(options)
         b.Entity<Outcome>().HasKey(x => x.GameId);
         b.Entity<Outcome>().HasOne<Game>().WithOne().HasForeignKey<Outcome>(x => x.GameId);
         b.Entity<Outcome>().HasOne<User>().WithMany().HasForeignKey(x => x.Mvp).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<Outcome>().HasOne<User>().WithMany().HasForeignKey(x => x.SoloWinner).OnDelete(DeleteBehavior.SetNull);
         b.Entity<Entry>().HasKey(x => new { x.GameId, x.UserId });
         b.Entity<Entry>().HasOne<Game>().WithMany().HasForeignKey(x => x.GameId);
         b.Entity<Entry>().HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
@@ -51,7 +52,8 @@ public class Database(DbContextOptions<Database> options) : DbContext(options)
         b.Entity<Friendship>().HasOne<User>().WithMany().HasForeignKey(x => x.Sender);
         b.Entity<Friendship>().HasOne<User>().WithMany().HasForeignKey(x => x.Recipient);
         b.Entity<Audit>().HasIndex(x => x.Created);
-        b.Entity<Mode>().HasData(new Mode(1, "Team Deathmatch"), new Mode(2, "Medic"), new Mode(3, "Energy Hunt"));
+        b.Entity<Mode>().HasData(new Mode(1, "Team Deathmatch"), new Mode(2, "Medic"), new Mode(3, "Energy Hunt"),
+            new Mode(4, "Search and Destroy"), new Mode(5, "Free-for-All"), new Mode(6, "Gun Game"));
         b.Entity<Season>().HasData(new Season(1, "Launch", DateTime.UnixEpoch));
         b.Entity<Achievement>().HasData(new Achievement(1, "First match"), new Achievement(2, "First victory"));
     }

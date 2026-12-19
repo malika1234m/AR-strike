@@ -8,7 +8,10 @@ All rows are pending. Record device, OS, GPU, provider version, revision, lighti
 | Four connected players | Host leaves, participant switches network and reconnects | One new host, original marker restored during grace |
 | Android and ARKit phone | Grant, deny, revoke and interrupt camera access | No frame use after pause or exit, retry and simulation work |
 | Two phones, bright, dim and uneven light | Register badges and compare good, absent, copied, angled and unknown patterns | No unregistered ID accepted. Log false positives and misses. A copied active alias is a known risk |
-| Two phones in a private match | Eliminate, pause all, resume, verify ten-second inactive time and shield | No action while inactive and only one score |
+| Two phones in a private match | Eliminate, pause all, resume, verify the 120-second timer, then retry with 10 seconds | OS camera indicator off while inactive, only one point, fresh lock after shield expires |
+| Two phones, all modes | Take one standard hit, wait seven seconds, repeat with damage during recovery | HP progresses 75 → 85 → 95 → 100 and the next hit restarts the delay |
+| Four phones, Search and Destroy | Eliminate a player, reconnect them, plant and defuse, switch roles | No extra life. No camera for the eliminated player or during intermission. New round restores full HP |
+| Solo play | Complete Free-for-All and Gun Game with three players | All rivals are selectable. Confirm stage changes, five eliminations, individual results and win credit |
 | All states | Trigger emergency pause and exit during network loss, background and terminate | Local capture stops promptly, active clients recover or report failure |
 | Low-end Android, short screen and notched iPhone | Exercise HUD scaling, large text, both hands, low battery and reduced motion | Controls and exit remain visible, no clipped safety text |
 | Unsupported or offline device | Start training, deny AR and retry service | Practice works without permissions |

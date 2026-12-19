@@ -129,7 +129,11 @@ namespace Strike.Mobile
                     Text(i.ToString("00")+"   "+(string)entry["username"],10,y+12,220,15);
                     Text(entry["xp"]+" XP",232,y+12,92,14,mint);
                 }else if(screen=="History"){
-                    Text($"{entry["team"]}      {entry["red"]}   /   {entry["blue"]}",10,y+12,212,15);
+                    string label=(int?)entry["modeId"] switch {4=>"S&D",5=>"FFA",6=>"Gun",_=>""};
+                    string result=(string)entry["team"]=="SOLO"
+                        ? $"{entry["eliminations"]} outs   "+((string)entry["soloWinner"]==session.Id?"WIN":"")
+                        : $"{entry["team"]}   {entry["red"]} / {entry["blue"]}";
+                    Text(label+"  "+result,10,y+12,212,15);
                     Text("+"+entry["xp"]+" XP",230,y+12,94,14,accent);
                 }else if(screen=="Friends"){
                     Text((string)entry["username"],8,y+12,183,14);

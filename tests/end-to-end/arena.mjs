@@ -1,5 +1,6 @@
 // Node 22+ uses built-in fetch and WebSocket. No test credentials are stored.
 import assert from "node:assert/strict";
+import { verifyModes } from "./modes.mjs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 const base = process.env.API || "http://127.0.0.1:8088";
@@ -65,7 +66,7 @@ try {
   const extra = await connect(third);
   await extra.send("LOBBY_JOIN", { code: "BAD" }, "invalid_code");
   const room = await host.send("LOBBY_CREATE", {
-    settings: { capacity: 2, limit: 2 },
+    settings: { capacity: 2, limit: 2, respawnSeconds: 10 },
   });
   const code = room.snapshot.code;
   const joined = await guest.send("LOBBY_JOIN", { code });
@@ -198,6 +199,7 @@ try {
   console.log(
     "PASS · authenticated gRPC completion, SQL history, XP, accuracy and achievements",
   );
+  await verifyModes(host, guest, a, api);
 } finally {
   host.close();
   guest.close();

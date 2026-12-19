@@ -26,3 +26,8 @@ Baseline 0048845. Work proceeds on enhancement/arena-audit. The working tree was
 - 75f8826 changes both web images to use a patched distribution package after the old upstream image failed Trivy. Final hosted checks remain the source of truth for image status.
 - [GitHub run 50473999109 at 6afb3fd](https://github.com/malika1234m/AR-strike/actions/runs/50473999109) passed the build, multiplayer integration, all four image scans and source scan. This workflow does not build Unity or exercise physical cameras.
 - The follow-up rechecks the newest preview on Fire, clears stale locks on restart and distinguishes friendly fire from Medic support. Three more local live runs passed. The camera source was syntax-checked for Android, iOS and editor builds.
+
+## Private camera modes
+
+- Added Search and Destroy, Free-for-All and Gun Game alongside Team Deathmatch. Added timed camera shutdown, one-life rounds, damage-delayed health recovery and individual winner persistence. Apply the CameraModes migration with the new API before starting new game servers.
+- [Local verification](evidence/modes-regression.txt) covers the Go race tests, PostgreSQL, portable mobile core, live multiplayer outcomes and synthetic badge inputs. Unity Editor builds, device capture and actual OS camera indicator behavior remain pending.
