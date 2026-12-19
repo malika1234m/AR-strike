@@ -12,7 +12,13 @@ AR Strike is a private, unranked game with Team Deathmatch, Medic and Energy Hun
 
 ![Two simulated guests in a live match through the browser playtest](docs/media/playtest.png)
 
-## Play a short match
+## Camera play on phones
+
+The Unity mobile client uses the rear camera by default. Join the same private room and open **Badge** on each phone. For simultaneous play, display or print each player's own badge separately. With two phones and no prints, one player can tap **My badge** during the match while the other scans, then swap. Keep all four edges and the white border visible. Older badge prints are incompatible.
+
+After both players consent, confirm a safe space and start the match. Allow camera access. Center the other player's badge until **LOCKED** appears, then tap **FIRE**. A confirmed hit removes 25 HP and updates both phones. The camera processes only registered game patterns locally. [Build and test notes](docs/MOBILE.md) cover camera permissions, limitations and the optional XR provider. No signed mobile binary is included.
+
+## Browser simulation
 
 Install Docker with Compose v2 and Node 24. From the checkout root, run the following command and wait for the six long-running services to be healthy. The one-time key initializer exits successfully.
 
@@ -37,11 +43,11 @@ Open [the arena](http://127.0.0.1:3000). Choose **Start match**. Two guest clien
 | PostgreSQL and Redis | Private Compose network and named volumes |
 | Prometheus, Grafana and OTLP | [Optional monitoring](docs/OPERATIONS.md) |
 
-`make up` starts Compose in the background. `make integration` runs account tests, two Node participants and two copies of the portable Unity client against the gateway. Install the .NET 10 SDK for the last test. [Development and testing](docs/DEVELOPMENT.md) covers native builds and the test database. The clean multi-stage image build has not been verified in the original cloud workspace. [Progress](docs/audits/FINAL_SYSTEM_AUDIT.md) records the runtime verification method.
+`make up` starts Compose in the background. `make integration` runs account tests, two Node participants and three portable C# clients against the gateway. Install the .NET 10 SDK for the last test. [Development and testing](docs/DEVELOPMENT.md) covers native builds and the test database. The clean multi-stage image build has not been verified in the original cloud workspace. [Progress](docs/audits/FINAL_SYSTEM_AUDIT.md) records the runtime verification method.
 
 ## How the game fits together
 
-The mobile client owns camera permissions, badge observation, controls and presentation. WebSockets deliver authenticated commands to isolated room actors. The server assigns teams and controls time, energy, health, elimination, respawn and score. Redis stores short-lived leases and queues finished results. The API writes each result once to PostgreSQL via an authenticated internal RPC. The administrator sees aggregate state and reports. No camera stream exists.
+The mobile client owns camera permissions, badge observation, controls and presentation. WebSockets deliver authenticated commands to isolated room actors. The server assigns teams and controls time, energy, health, elimination, respawn and score. Redis stores short-lived leases and queues finished results. The API writes each result once to PostgreSQL via an authenticated internal RPC. The administrator sees aggregate state and reports. Camera images remain on the phone.
 
 ![Administration console showing a completed match](docs/media/admin.png)
 

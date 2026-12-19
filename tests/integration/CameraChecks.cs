@@ -100,11 +100,23 @@ internal static class CameraChecks
         Blocked(other,"team","RED");Blocked(other,"state","ELIMINATED");Blocked(other,"shield",2);
         Blocked(other,"marker",Key);Blocked(self,"state","RESPAWNING");Blocked(self,"energy",0);
         Blocked(state,"paused",true);Blocked(state,"phase","COMPLETED");
-        other["team"]="RED";settings["mode"]="MEDIC";
+        other["team"]="RED";
+        settings["friendlyFire"]=true;
+        Check(ready.Target(state,self,2.1)==other,"enabled friendly fire");
+        Blocked(other,"shield",2);
+        settings["friendlyFire"]=false;
+        settings["mode"]="MEDIC";
         Check(ready.Target(state,self,2.1)==other,"medic support");
         Blocked(other,"health",100);
+        ready.Observe(new[]{new BadgeReading(Key,240,160,50,.9f)},W,H,17,2.13);
+        Check(!ready.Stable && ready.Target(state,self,2.13)==null,"changed target on tap");
+        ready.Reset();
+        ready.Observe(sights,W,H,0,2.30);
+        Check(!ready.Stable && ready.Target(state,self,2.30)==null,"paused lock survived camera restart");
+        ready.Observe(sights,W,H,1,2.40);
+        Check(ready.Target(state,self,2.40)==other,"new camera stream failed to acquire");
         ready.Clear();
-        Check(ready.Target(state,self,2.1)==null,"pause cleared lock");
+        Check(ready.Target(state,self,2.41)==null,"pause cleared lock");
         Console.WriteLine("PASS · multiple, tilted, rotated, unknown, obscured and low-contrast prints, stale images and eligibility");
 
         // Six texels in Unity's bottom-up order.

@@ -13,3 +13,7 @@ All rows are pending. Record device, OS, GPU, provider version, revision, lighti
 | Low-end Android, short screen and notched iPhone | Exercise HUD scaling, large text, both hands, low battery and reduced motion | Controls and exit remain visible, no clipped safety text |
 | Unsupported or offline device | Start training, deny AR and retry service | Practice works without permissions |
 | Two phones over 30 minutes | Measure frame timing, battery, memory, audio, haptics and renewal | No unexpected disconnect. Keep ambient sound audible |
+
+## Camera release gate
+
+On two phones without prints, use **My badge** on the receiving device, verify the camera turns off, then swap roles. Repeat with current printed badges for simultaneous play. With three or more phones, put two eligible prints in view and confirm only the centered one takes damage. Check that a player entering the image without a badge never yields a lock. Cover or remove the print and confirm Fire disables. Check that double taps do not bypass recovery. Test portrait rotation metadata, permission denial and retry, backgrounding, device lock, camera interruption and late registration changes. Confirm each HP change on the actual receiving phone. Record the provider and run the two provider configurations separately. All physical checks are pending.

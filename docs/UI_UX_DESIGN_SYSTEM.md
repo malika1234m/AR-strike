@@ -9,7 +9,7 @@ The shared implementation lives in [Design.cs](../apps/mobile-unity/Assets/Strik
 | Success / warning | #21E6A5 / #FFBD45 |
 | Text / secondary | #F5F7FA / #8D9BAE |
 
-The nested prism rotates eight degrees per second. A tag flashes for 250 ms. Reduced motion removes rotation, bobbing and splash delay. Eco caps the requested frame rate at 30 and samples the camera at 4 Hz. Full mode requests 60 fps and 8 Hz. Teams have letters and names. Roster symbols have a key. Controls can swap sides. Reticle scale spans 80–130%, HUD alpha 70–100% and label scale 95–116%. Verify actual physical tap targets and truncation on short phones.
+The nested prism rotates eight degrees per second. A tag flashes for 250 ms. Reduced motion removes rotation, bobbing and splash delay. Eco caps the requested frame rate at 30 and requests a new scan every 125 ms. Full mode requests 60 fps and schedules a scan every 65 ms. Both modes recheck the latest available image on a tap. Actual rates depend on fresh camera frames and CPU time. Teams have letters and names. Roster symbols have a key. Controls can swap sides. Reticle scale spans 80–130%, HUD alpha 70–100% and label scale 95–116%. Verify actual physical tap targets and truncation on short phones.
 
 ## Routes
 

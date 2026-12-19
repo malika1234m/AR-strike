@@ -129,7 +129,7 @@ namespace Strike.Mobile
             {
                 damage=lost;
                 impactUntil=Time.unscaledTime+.7f;
-                if((string)self["state"]=="ACTIVE")Confirm(11);
+                if((string)self["state"]!="ELIMINATED")Confirm(11);
             }
             if((string)previous?["team"]!=(string)self["team"])Cue(2);
             if(oldHost!=null&&Host&&oldHost!=session.Id)notice="You now host this room";

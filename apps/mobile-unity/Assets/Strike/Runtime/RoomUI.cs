@@ -124,9 +124,9 @@ namespace Strike.Mobile
                     Send((bool)state["paused"]?"RESUME":"PAUSE");
                 return;
             }
-            if(Button("Pause",181,24,111)){localPause=true;StopCamera();return;}
-            if(Button(showBadge?"Back":"My badge",181,143,114)){showBadge=!showBadge;StopCamera();return;}
-            if(Host&&Button("Pause all",181,251,125,red))Send("PAUSE");
+            if(Button("Pause",181,24,112)){localPause=true;StopCamera();return;}
+            if(Button(showBadge?"Back":"My badge",181,144,112)){showBadge=!showBadge;StopCamera();return;}
+            if(Host&&Button("Pause all",181,264,112,red))Send("PAUSE");
             if(status!="ACTIVE")
             {
                 Banner(310,"INACTIVE    /    TAG DISABLED",status=="SPECTATING"?"Spectating":$"Return in {self["respawn"]} s");
@@ -144,20 +144,20 @@ namespace Strike.Mobile
                 return;
             }
             if(!simulation&&denied){
-                if(Button("My badge",474,24,170)){StopCamera();showBadge=true;return;}
-                if(Button("Retry camera",474,206,170)){StopCamera();denied=false;return;}
+                if(Button("Retry camera",474)){StopCamera();denied=false;return;}
             }
             var target=CurrentTarget();
             int energy=(int)self["energy"];
             bool cooling=Time.unscaledTime<nextAction;
             bool allowed=target!=null && energy>0 && !cooling && !pendingShot && !busy;
-            bool support=target!=null && (string)target["team"]==team;
+            bool ally=target!=null && (string)target["team"]==team;
+            bool support=ally && kind=="MEDIC";
             var oldColor=GUI.color;
             GUI.color=new Color(1,1,1,hudAlpha);
             Box(24,244,352,63,panel,10);
             Text(Objective(kind),33,248,331,13,secondary);
             string statusLine=simulation?"SIMULATION":tracking??"Opening camera";
-            if(target!=null)statusLine=(simulation?"SIM  /  ":"")+(support?"SUPPORT   ":"LOCKED   ")+target["name"];
+            if(target!=null)statusLine=(simulation?"SIM  /  ":"")+(support?"SUPPORT   ":ally?"FRIENDLY FIRE   ":"LOCKED   ")+target["name"];
             Text(statusLine,33,274,331,14,target==null?paper:mint);
             if(Time.unscaledTime<impactUntil || Time.unscaledTime<feedbackUntil)
             {
@@ -191,6 +191,7 @@ namespace Strike.Mobile
 
         void Fire(JToken displayed)
         {
+            if(!simulation && !VerifyPreview()) return;
             var current=CurrentTarget();
             if(busy || current==null || pendingShot || Time.unscaledTime<nextAction ||
                 (string)current["marker"]!=(string)displayed?["marker"] ||

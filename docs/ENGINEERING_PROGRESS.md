@@ -18,3 +18,11 @@ Baseline 0048845. Work proceeds on enhancement/arena-audit. The working tree was
 | Final classification | See audits/FINAL_SYSTEM_AUDIT.md and evidence/ | Development alpha. Physical and delivery gates remain |
 | Hosted workflow at 97cb163 | [Run 49780508174](https://github.com/malika1234m/AR-strike/actions/runs/49780508174) passed setup, Compose validation, Go checks, dashboard, PostgreSQL tests, container build, boot and live integration | Check security gates and the latest revision independently |
 | SEC03 follow-up | Trivy blocked the prior admin image. Replaced both Nginx runtimes with a shared digest-pinned slim stage and OS updates. Added explicit edge image checks and matching staging configuration | Compose configuration and Terraform format verified. Replacement scan pending |
+
+## Camera gameplay follow-up
+
+- 6afb3fd adds rear-camera capture, an optional XR feed, full-frame marker decoding, centered lock, manual Fire, incoming damage feedback and a badge display mode. Previous ten-bit print aliases are retired. Generate a new badge in the lobby.
+- The portable core compiled against .NET Standard 2.1. The three-client test passed in three consecutive runs with synthetic frames and real WebSockets. The JS lifecycle test still passed. See [camera test output](evidence/camera-regression.txt). Native builds, prompts, camera optics, performance and haptics remain pending on devices.
+- 75f8826 changes both web images to use a patched distribution package after the old upstream image failed Trivy. Final hosted checks remain the source of truth for image status.
+- [GitHub run 50473999109 at 6afb3fd](https://github.com/malika1234m/AR-strike/actions/runs/50473999109) passed the build, multiplayer integration, all four image scans and source scan. This workflow does not build Unity or exercise physical cameras.
+- The follow-up rechecks the newest preview on Fire, clears stale locks on restart and distinguishes friendly fire from Medic support. Three more local live runs passed. The camera source was syntax-checked for Android, iOS and editor builds.

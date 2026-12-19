@@ -32,6 +32,8 @@ namespace Strike.Mobile
         int imageWidth, imageHeight;
         double lastImage;
         float deadlineImage;
+        int newestPreview = -1;
+        int scannedPreview = -1;
         bool CameraReady => streaming && !suspended && Application.isFocused && (useArFoundation
             ? cameraFeed && cameraFeed.enabled && ARSession.state == ARSessionState.SessionTracking
             : rear && rear.isPlaying && rear.width > 16 && rear.height > 16);
@@ -167,6 +169,7 @@ namespace Strike.Mobile
             if (background) background.enabled = false;
             if (cameraFeed) cameraFeed.enabled = false;
             if (ar) ar.enabled = false;
+            newestPreview = scannedPreview = -1;
             pixels = null;
             grayscale = null;
         }
@@ -211,13 +214,14 @@ namespace Strike.Mobile
                 return;
             }
             // Do not keep an old lock through a camera orientation change.
-            if (streaming && rear && (rear.videoRotationAngle!=layout.Turn ||
+            if (streaming && rear && (((rear.videoRotationAngle % 360)+360)%360!=layout.Turn ||
                 rear.videoVerticallyMirrored!=layout.Flipped))
             {
                 ClearSight();
                 streaming=false;
                 nextFrame=0;
             }
+            if (rear && rear.didUpdateThisFrame) newestPreview = Time.frameCount;
             if (now < nextFrame) return;
             try
             {
@@ -227,9 +231,23 @@ namespace Strike.Mobile
             catch (Exception) { FailCamera("Camera frame unavailable"); }
         }
 
+        // The smooth preview can advance between scheduled scans. Verify the latest
+        // displayed pixels on release, even when the battery saver is enabled.
+        bool VerifyPreview()
+        {
+            if (!CameraReady || !Permitted()) return false;
+            try
+            {
+                if (useArFoundation) ReadXR();
+                else if (newestPreview != scannedPreview) ReadRear();
+            }
+            catch (Exception) { FailCamera("Camera frame unavailable"); return false; }
+            return CameraReady && (useArFoundation || scannedPreview == newestPreview);
+        }
+
         void ReadRear()
         {
-            if (!rear || !rear.isPlaying || !rear.didUpdateThisFrame || rear.width <= 16 || rear.height <= 16) return;
+            if (!rear || !rear.isPlaying || newestPreview == scannedPreview || rear.width <= 16 || rear.height <= 16) return;
             if (rear.width * (long)rear.height > 4096L * 2160)
             {
                 FailCamera("Unsupported camera resolution");
@@ -248,12 +266,18 @@ namespace Strike.Mobile
                 Color32 p = pixels[layout.Index(x*step+step/2,y*step+step/2)];
                 grayscale[y*imageWidth+x] = (byte)((77*p.r + 150*p.g + 29*p.b) >> 8);
             }
-            ProcessFrame(Time.realtimeSinceStartupAsDouble);
+            scannedPreview = newestPreview;
+            ProcessFrame(scannedPreview);
         }
 
         void ReadXR()
         {
-            if (!cameraFeed.TryAcquireLatestCpuImage(out var frame)) return;
+            if (!cameraFeed.TryAcquireLatestCpuImage(out var frame))
+            {
+                ClearSight();
+                tracking = "Waiting for a camera image";
+                return;
+            }
             using (frame)
             {
                 if (frame.timestamp == lastImage) return;
