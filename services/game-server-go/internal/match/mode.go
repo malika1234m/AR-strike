@@ -7,14 +7,60 @@ import (
 	"time"
 )
 
-// Mode decides team scoring. The room owns time, admission and the player FSM.
+// Mode decides scoring. The room owns time, admission and the player FSM.
 type Mode interface {
 	Point(*pb.Snapshot, *pb.Player)
+	Support(*pb.Player, *pb.Player) bool
+	Collect(*pb.Snapshot, *pb.Player) bool
 	Winner(*pb.Snapshot) string
 }
 type TeamDeathmatch struct{}
 
-func NewMode() Mode { return TeamDeathmatch{} }
+type Medic struct{ TeamDeathmatch }
+type EnergyHunt struct{ TeamDeathmatch }
+
+func strategy(name string) Mode {
+	switch name {
+	case "", "TDM":
+		return TeamDeathmatch{}
+	case "SND":
+		return SearchDestroy{}
+	case "FFA":
+		return FreeForAll{}
+	case "GUN":
+		return GunGame{}
+	case "MEDIC":
+		return Medic{}
+	case "ENERGY":
+		return EnergyHunt{}
+	}
+	return nil
+}
+func (TeamDeathmatch) Support(*pb.Player, *pb.Player) bool   { return false }
+func (TeamDeathmatch) Collect(*pb.Snapshot, *pb.Player) bool { return false }
+func (Medic) Support(actor, target *pb.Player) bool {
+	if target.Health >= 100 {
+		return false
+	}
+	target.Health = min(100, target.Health+25)
+	actor.Assists++
+	return true
+}
+func (EnergyHunt) Point(*pb.Snapshot, *pb.Player) {}
+func (EnergyHunt) Collect(s *pb.Snapshot, p *pb.Player) bool {
+	if !p.Boost {
+		return false
+	}
+	p.Boost = false
+	p.Energy = min(10, p.Energy+3)
+	p.Tokens++
+	if p.Team == "RED" {
+		s.Red++
+	} else {
+		s.Blue++
+	}
+	return true
+}
 func (TeamDeathmatch) Point(s *pb.Snapshot, target *pb.Player) {
 	if target.Team == "BLUE" {
 		s.Red++
@@ -46,7 +92,10 @@ func (r *Room) finish(now time.Time) {
 	r.Changed = now
 	best := -1
 	for _, p := range s.Players {
-		value := int(p.Eliminations)*100000 + int(p.Tags)
+		value := int(p.Eliminations+p.Tokens)*100000 + int(p.Tags+p.Assists)
+		if s.Settings.Mode == "ENERGY" {
+			value = int(p.Tokens)*100000 + int(p.Tags)
+		}
 		if value > best {
 			best = value
 			s.Mvp = p.Id
@@ -82,11 +131,19 @@ func (r *Room) advance(now time.Time) {
 			return
 		}
 		s.Phase = Playing
-		for _, m := range r.Members {
-			m.Move(player.Active)
-			m.Health = 100
-			m.Energy = 10
+		if s.Settings.Mode == "SND" {
+			r.beginRound(0)
+		} else {
+			for _, m := range r.Members {
+				m.Move(player.Active)
+				m.Health, m.Energy = 100, 10
+				equip(m.Player, s.Settings.Mode)
+			}
 		}
+	}
+	if s.Settings.Mode == "SND" {
+		r.advanceRound(t, now)
+		return
 	}
 	s.Remaining = left(time.Duration(s.Settings.Seconds)*time.Second - t)
 	if s.Remaining == 0 {
@@ -94,7 +151,7 @@ func (r *Room) advance(now time.Time) {
 		return
 	}
 	for _, m := range r.Members {
-		if m.State == player.Eliminated && m.Revive-t <= 9*time.Second {
+		if m.State == player.Eliminated && m.Revive-t <= time.Duration(s.Settings.RespawnSeconds-1)*time.Second {
 			m.Move(player.Respawning)
 		}
 		if m.State == player.Respawning && t >= m.Revive {
@@ -103,6 +160,10 @@ func (r *Room) advance(now time.Time) {
 			m.Energy = 10
 			m.Protected = t + time.Duration(s.Settings.Protection)*time.Second
 		}
+		if s.Settings.Mode == "ENERGY" && t >= m.NextToken && m.State == player.Active {
+			m.Boost = true
+		}
+		heal(m, t)
 		m.Respawn = left(m.Revive - t)
 		m.Shield = left(m.Protected - t)
 	}
@@ -126,16 +187,45 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 		}
 		return ""
 	}
-	if s.Paused || m.State != player.Active {
+	if s.Paused || s.Intermission || m.State != player.Active || m.Health <= 0 {
 		return "inactive"
 	}
-	if c.Type == pb.Kind_SPECTATE {
-		m.Move(player.Spectating)
-		return ""
+	if s.Settings.Mode == "SND" && c.Round != s.Round {
+		return "wrong_round"
 	}
 	t := r.elapsed(now)
+	if c.Type == pb.Kind_SPECTATE {
+		m.Move(player.Spectating)
+		if s.OperatorId == m.Id {
+			r.cancelAction()
+		}
+		if s.Settings.Mode == "SND" {
+			r.checkSides(t, now)
+		}
+		return ""
+	}
+	if c.Type == pb.Kind_CANCEL_OBJECTIVE && s.OperatorId == m.Id {
+		r.cancelAction()
+		return ""
+	}
+	if s.OperatorId == m.Id {
+		return "channeling"
+	}
 	if t < m.NextAction {
 		return "cooldown"
+	}
+	if c.Type == pb.Kind_PLANT || c.Type == pb.Kind_DEFUSE {
+		return r.interact(m, c, t)
+	}
+	if c.Type == pb.Kind_COLLECT {
+		if !r.Mode.Collect(s, m.Player) {
+			return "token_unavailable"
+		}
+		m.NextToken = t + 10*time.Second
+		if max(s.Red, s.Blue) >= s.Settings.Limit {
+			r.finish(now)
+		}
+		return ""
 	}
 	if c.Type == pb.Kind_RECHARGE {
 		m.Energy = 10
@@ -150,7 +240,7 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 	}
 	m.Energy--
 	m.Attempts++
-	m.NextAction = t + 350*time.Millisecond
+	m.NextAction = t + time.Duration(m.RecoveryMs)*time.Millisecond
 	var target *player.Member
 	for _, p := range r.Members {
 		if p.Marker == c.Marker {
@@ -161,33 +251,27 @@ func (r *Room) play(m *player.Member, c *pb.Command, now time.Time) string {
 	if target == nil || target == m || target.State != player.Active {
 		return "invalid_marker"
 	}
-	if target.Team == m.Team && !s.Settings.FriendlyFire {
+	if target.Team == m.Team && r.Mode.Support(m.Player, target.Player) {
+		if target.Health == 100 {
+			target.HealIn = 0
+			target.NextHeal = 0
+		}
+		return ""
+	}
+	if !solo(s.Settings.Mode) && target.Team == m.Team && !s.Settings.FriendlyFire {
 		return "same_team"
 	}
 	if target.Protected > t {
 		return "protected"
 	}
-	m.Tags++
-	target.Health -= 25
-	if target.Health == 0 {
-		target.Move(player.Eliminated)
-		target.Revive = t + 10*time.Second
-		target.Respawn = 10
-		r.Mode.Point(s, target.Player)
-		if target.Team != m.Team {
-			m.Eliminations++
-		}
-		if max(s.Red, s.Blue) >= s.Settings.Limit {
-			r.finish(now)
-		}
-	}
+	r.damage(m, target, t, now)
 	return ""
 }
 func (r *Room) Result() *pb.Result {
 	s := r.State
-	v := &pb.Result{MatchId: r.ID, Red: s.Red, Blue: s.Blue, Mvp: s.Mvp}
+	v := &pb.Result{Mode: s.Settings.Mode, MatchId: r.ID, Red: s.Red, Blue: s.Blue, Mvp: s.Mvp}
 	for _, p := range s.Players {
-		v.Players = append(v.Players, &pb.Participant{Id: p.Id, Team: p.Team, Attempts: p.Attempts, Tags: p.Tags, Eliminations: p.Eliminations})
+		v.Players = append(v.Players, &pb.Participant{Assists: p.Assists, Tokens: p.Tokens, Id: p.Id, Team: p.Team, Attempts: p.Attempts, Tags: p.Tags, Eliminations: p.Eliminations})
 	}
 	return v
 }

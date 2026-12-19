@@ -1,0 +1,50 @@
+Camera gameplay regression · 6afb3fd · synthetic images, native test services
+  Mobile -> netstandard2.1/Mobile.dll
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+  Mobile -> net10.0/Mobile.dll
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+port 5011 200
+port 5012 200
+PASS · multiple, tilted, rotated, unknown, obscured and low-contrast prints, stale images and eligibility
+PASS · four camera orientations with and without vertical reflection
+Synthetic 480x320, two prints, 100 scans in 679 ms
+PASS · mobile access renewal on the existing socket
+PASS · three live clients, two synthetic camera hits, exact recipients lost 25 HP each, bystander unchanged
+PASS · all 1,024 synthetic rotated session badges and empty-roster rejection
+PASS · client gating, invalid markers and deterministic provider
+PASS · multiple, tilted, rotated, unknown, obscured and low-contrast prints, stale images and eligibility
+PASS · four camera orientations with and without vertical reflection
+Synthetic 480x320, two prints, 100 scans in 728 ms
+PASS · mobile access renewal on the existing socket
+PASS · three live clients, two synthetic camera hits, exact recipients lost 25 HP each, bystander unchanged
+PASS · all 1,024 synthetic rotated session badges and empty-roster rejection
+PASS · client gating, invalid markers and deterministic provider
+PASS · multiple, tilted, rotated, unknown, obscured and low-contrast prints, stale images and eligibility
+PASS · four camera orientations with and without vertical reflection
+Synthetic 480x320, two prints, 100 scans in 670 ms
+PASS · mobile access renewal on the existing socket
+PASS · three live clients, two synthetic camera hits, exact recipients lost 25 HP each, bystander unchanged
+PASS · all 1,024 synthetic rotated session badges and empty-roster rejection
+PASS · client gating, invalid markers and deterministic provider
+PASS · malformed and full rooms, team changes, private QR and mutual presence
+PASS · two distinct guests, shared room, balanced teams, consent and readiness
+PASS · host checks, countdown, pause, reconnect, respawn, shield, delayed duplicate and RED victory
+PASS · authenticated gRPC completion, SQL history, XP, accuracy and achievements
+
+Follow-up with changed-target, camera restart and friendly fire checks
+      1 14 source files parsed for 3 symbol sets.
+      1 Build succeeded.
+      3 PASS · all 1,024 synthetic rotated session badges and empty-roster rejection
+      1 PASS · authenticated gRPC completion, SQL history, XP, accuracy and achievements
+      3 PASS · client gating, invalid markers and deterministic provider
+      3 PASS · four camera orientations with and without vertical reflection
+      1 PASS · host checks, countdown, pause, reconnect, respawn, shield, delayed duplicate and RED victory
+      1 PASS · malformed and full rooms, team changes, private QR and mutual presence
+      3 PASS · mobile access renewal on the existing socket
+      3 PASS · multiple, tilted, rotated, unknown, obscured and low-contrast prints, stale images and eligibility
+      3 PASS · three live clients, two synthetic camera hits, exact recipients lost 25 HP each, bystander unchanged
+      1 PASS · two distinct guests, shared room, balanced teams, consent and readiness

@@ -32,7 +32,7 @@ Open `/ws/v1`. Use UTF-8 text frames, one [protobuf JSON](../packages/protobuf/v
 {"version":1,"eventId":"a3","seq":3,"matchId":"<match UUID>","type":"PLAYER_READY","consent":true,"arenaSafe":true,"ready":true}
 ```
 
-Each line above is a separate frame. A second authenticated socket sends LOBBY_JOIN with the eight-character code. The first accepted player hosts. SWITCH_TEAM clears readiness. CONFIGURE is host-only and clears everyone’s readiness. MATCH_START requires both teams, a size difference of at most one, all players ready and the current host. A disconnect cancels countdown. The oldest connected participant becomes host. Use RECONNECT with the same identity and code within 45 seconds. LOBBY_LEAVE is permanent for a running match. Clients can close immediately for safety.
+Each line above is a separate frame. A second authenticated socket sends LOBBY_JOIN with the eight-character code. The first accepted player hosts. SWITCH_TEAM clears readiness. CONFIGURE is host-only and clears everyone’s readiness. MATCH_START requires the current host and at least two ready players with no unready members. Team modes also require both sides with a size difference of at most one. A disconnect cancels countdown. The oldest connected participant becomes host. Use RECONNECT with the same identity and code within 45 seconds. LOBBY_LEAVE is permanent for a running match. Clients can close immediately for safety.
 
 Snapshots contain players, markers, host, settings, phase, scores, remaining seconds, pause flag, winner and MVP. Server sequences and event IDs are per recipient. The replyTo field correlates a command with its response. Treat snapshots as replacements. Health, elimination, recharge and respawn changes arrive in MATCH_STATE. TAG_ACCEPTED includes a snapshot. TAG_REJECTED and ERROR include machine-readable reasons. MATCH_FINISHED is repeated until closure. Do not grant XP from these events.
 
@@ -40,9 +40,9 @@ Use HEARTBEAT every eight seconds. Authentication reads time out after five seco
 
 ## Rules
 
-Two teams. Default 8 players, range 2–16. Time limit 30–1800 seconds, default 600. First to 1–100 points, default 30. When time expires the higher score wins. Equal scores produce a draw, no win bonus and no overtime. MVP sorts by opponent eliminations, then accepted tags, then join order.
+Rooms hold 2–16 players, default 8. Standard matches last 30–1800 seconds with a default of 600. The default team target is 30 points. Equal scores at timeout produce a draw without win XP. See [mode settings and new commands](NETWORK_PROTOCOL.md) and [all scoring rules](GAME_DESIGN_DOCUMENT.md).
 
-A player starts at 100 health and 10 energy. Each valid tag costs one unit and removes 25 health. A miss consumes an attempt and energy. The cooldown is 350 ms. RECHARGE refills energy and locks actions for 1.5 seconds. Friendly fire defaults off. When enabled a friendly elimination gives a point to the opposite team. ELIMINATED becomes RESPAWNING after one second. Return to ACTIVE at ten seconds with 1–10 seconds of protection, default three. The host may PAUSE or RESUME. Pause freezes the game clock, protection and cooldowns. A player may SPECTATE. An empty room expires after the reconnect grace period. Idle lobbies and abandoned pauses expire in 15 minutes. Results stay visible for one minute.
+Players start at 100 HP and 10 energy. Standard hits cost one energy and remove 25 HP with 350 ms recovery. Gun Game overrides damage and recovery by stage. RECHARGE refills energy and locks actions for 1.5 seconds. A living player heals 10 HP at five seconds without damage and every second afterward. A timed elimination moves to RESPAWNING after one second and ACTIVE after the configured delay, normally 120 seconds, with 1–10 seconds of protection. Search and Destroy has no mid-round respawn. The host may PAUSE or RESUME. A player may SPECTATE. An empty room expires after the reconnect grace period. Idle lobbies and abandoned pauses expire in 15 minutes. Results stay visible for one minute.
 
 ```mermaid
 stateDiagram-v2
@@ -98,3 +98,5 @@ erDiagram
 ```
 
 AuditLogs stores opaque actor and subject IDs independently so account deletion cannot silently remove moderation history. Expiry and retention are covered in [operations](OPERATIONS.md).
+
+See [current wire additions](NETWORK_PROTOCOL.md) and [HTTP supplement](API_DOCUMENTATION.md) for Medic, Energy Hunt, COLLECT, reauthentication, QR generation, mutual friend relationships and audit pagination. The initial schema diagram predates ArenaSocial.

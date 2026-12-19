@@ -16,6 +16,9 @@ public record Refresh(string RefreshToken);
 
 public static class Auth
 {
+    public static Task<User?> LockUser(Database db, Guid id) => db.Users.FromSqlInterpolated(
+        $"""SELECT * FROM "Users" WHERE "Id" = {id} FOR UPDATE""").SingleOrDefaultAsync();
+
     public static void AddSecurity(this IServiceCollection services)
     {
         var keys = new Keys(Keys.Read("JWT_KEY", "/auth/jwt"), Keys.Read("RPC_KEY", "/auth/rpc"));
@@ -49,8 +52,13 @@ public static class Auth
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = 429;
+            options.AddPolicy("social", http => RateLimitPartition.GetFixedWindowLimiter(
+                http.User.FindFirst("sub")?.Value ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
             options.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
-                http.Connection.RemoteIpAddress?.ToString() ?? "local",
+                Environment.GetEnvironmentVariable("TRUST_EDGE") == "true" &&
+                System.Net.IPAddress.TryParse(http.Request.Headers["X-Real-IP"],out var address)
+                    ? address.ToString() : http.Connection.RemoteIpAddress?.ToString() ?? "local",
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = int.TryParse(Environment.GetEnvironmentVariable("AUTH_PER_MINUTE"), out var n) ? Math.Clamp(n, 1, 2000) : 45, Window = TimeSpan.FromMinutes(1) }));
         });
     }
@@ -92,6 +100,8 @@ public static class Auth
             if (input.RefreshToken is not { Length: 96 }) return Results.Unauthorized();
             var digest = Sessions.Digest(input.RefreshToken);
             await using var tx = await db.Database.BeginTransactionAsync();
+            var uid = await db.RefreshTokens.Where(t => t.Digest == digest).Select(t => (Guid?)t.UserId).SingleOrDefaultAsync();
+            if (uid == null || await LockUser(db,uid.Value) is not { Suspended: false } user) return Results.Unauthorized();
             var session = await db.RefreshTokens.FromSqlInterpolated(
                 $"""SELECT * FROM "RefreshTokens" WHERE "Digest" = {digest} FOR UPDATE""").SingleOrDefaultAsync();
             if (session == null || session.Expires <= DateTime.UtcNow) return Results.Unauthorized();
@@ -101,8 +111,7 @@ public static class Auth
                 await tx.CommitAsync();
                 return Results.Unauthorized();
             }
-            var user = await db.Users.SingleOrDefaultAsync(x => x.Id == session.UserId && !x.Suspended);
-            if (user == null) return Results.Unauthorized();
+
             session.Used = true;
             var result = await Issue(db, keys, user, session.Family);
             await tx.CommitAsync();
@@ -110,8 +119,11 @@ public static class Auth
         });
         auth.MapPost("/logout", async (HttpContext ctx, Database db) =>
         {
+            await using var tx = await db.Database.BeginTransactionAsync();
+            await LockUser(db,ctx.User.Id());
             var family = Guid.Parse(ctx.User.FindFirst("sid")!.Value);
             await db.RefreshTokens.Where(t => t.Family == family).ExecuteDeleteAsync();
+            await tx.CommitAsync();
             return Results.NoContent();
         }).RequireAuthorization();
     }

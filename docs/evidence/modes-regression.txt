@@ -1,0 +1,31 @@
+Camera modes regression
+
+Go 1.26.12, vet and race tests with coverage
+ok  	github.com/malika1234m/AR-strike/services/game-server-go/internal/lobby	1.035s	coverage: 41.3% of statements
+ok  	github.com/malika1234m/AR-strike/services/game-server-go/internal/match	1.045s	coverage: 87.1% of statements
+
+PostgreSQL and API
+Passed!  - Failed:     0, Passed:     8, Skipped:     0, Total:     8, Duration: 5 s - Strike.Tests.dll (net10.0)
+
+Native test services and two WebSocket clients
+PASS · malformed and full rooms, team changes, private QR and mutual presence
+PASS · two distinct guests, shared room, balanced teams, consent and readiness
+PASS · host checks, countdown, pause, reconnect, respawn, shield, delayed duplicate and RED victory
+PASS · authenticated gRPC completion, SQL history, XP, accuracy and achievements
+PASS · solo targeting, gradual recovery, Free-for-All win and history
+PASS · Search and Destroy, elimination lockout, sides, plant, defuse and round wins
+PASS · five Gun Game stages, individual victory, history and health synchronization
+
+Portable .NET Standard 2.1 build, C# syntax, synthetic camera and three WebSocket clients
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+15 source files parsed for 3 symbol sets.
+PASS · multiple, tilted, rotated, unknown, obscured and low-contrast prints, stale images and eligibility
+PASS · four camera orientations with and without vertical reflection
+PASS · mobile access renewal on the existing socket
+PASS · three live clients, two synthetic camera hits, exact recipients lost 25 HP each, bystander unchanged
+PASS · all 1,024 synthetic rotated session badges and empty-roster rejection
+PASS · client gating, invalid markers and deterministic provider
+
+No Unity import, physical camera capture or OS permission tests.

@@ -17,7 +17,7 @@ func run(t *testing.T, r *Room, id string, kind pb.Kind, offset time.Duration, m
 	}
 }
 func setup(t *testing.T) *Room {
-	cfg, _ := Settings(nil)
+	cfg, _ := Settings(&pb.Settings{RespawnSeconds: 10})
 	r := New("code", cfg, base)
 	for _, id := range []string{"a", "b"} {
 		if reason := r.Join(id, id, false, base); reason != "" {

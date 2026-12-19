@@ -22,19 +22,50 @@ const (
 )
 
 type Room struct {
-	ID           string
-	State        *pb.Snapshot
-	Members      map[string]*player.Member
-	Changed      time.Time
-	Mode         Mode
-	start, pause time.Time
-	paused       time.Duration
+	ID                  string
+	State               *pb.Snapshot
+	Members             map[string]*player.Member
+	Changed             time.Time
+	Mode                Mode
+	start, pause        time.Time
+	paused              time.Duration
+	roundEnd, actionEnd time.Duration
 }
 
 func Settings(in *pb.Settings) (*pb.Settings, bool) {
-	c := &pb.Settings{Capacity: in.GetCapacity(), Seconds: in.GetSeconds(), Limit: in.GetLimit(), Protection: in.GetProtection(), FriendlyFire: in.GetFriendlyFire()}
+	c := &pb.Settings{Mode: in.GetMode(), Capacity: in.GetCapacity(), Seconds: in.GetSeconds(), Limit: in.GetLimit(), Protection: in.GetProtection(), FriendlyFire: in.GetFriendlyFire(), RespawnSeconds: in.GetRespawnSeconds()}
+	if c.Mode == "" {
+		c.Mode = "TDM"
+	}
+	if strategy(c.Mode) == nil || (c.FriendlyFire && (c.Mode == "MEDIC" || c.Mode == "SND" || solo(c.Mode))) {
+		return nil, false
+	}
 	if c.Capacity == 0 {
 		c.Capacity = 8
+	}
+	if c.Mode == "SND" {
+		if c.RespawnSeconds != 0 || c.Limit > 7 || c.Seconds > 180 {
+			return nil, false
+		}
+		if c.Limit == 0 {
+			c.Limit = 4
+		}
+		if c.Seconds == 0 {
+			c.Seconds = 90
+		}
+	} else {
+		if c.RespawnSeconds == 0 {
+			c.RespawnSeconds = 120
+		}
+		if c.RespawnSeconds < 10 || c.RespawnSeconds > 180 {
+			return nil, false
+		}
+	}
+	if c.Mode == "GUN" {
+		if c.Limit != 0 && c.Limit != int32(len(ladder)) {
+			return nil, false
+		}
+		c.Limit = int32(len(ladder))
 	}
 	if c.Seconds == 0 {
 		c.Seconds = 600
@@ -48,7 +79,7 @@ func Settings(in *pb.Settings) (*pb.Settings, bool) {
 	return c, c.Capacity >= 2 && c.Capacity <= 16 && c.Seconds >= 30 && c.Seconds <= 1800 && c.Limit >= 1 && c.Limit <= 100 && c.Protection >= 1 && c.Protection <= 10
 }
 func New(code string, c *pb.Settings, now time.Time) *Room {
-	return &Room{Mode: NewMode(), ID: uuid.NewString(), State: &pb.Snapshot{Code: code, Phase: Created, Settings: c}, Members: make(map[string]*player.Member), Changed: now}
+	return &Room{Mode: strategy(c.Mode), ID: uuid.NewString(), State: &pb.Snapshot{Code: code, Phase: Created, Settings: c}, Members: make(map[string]*player.Member), Changed: now}
 }
 func (r *Room) Lobby() bool {
 	return r.State.Phase == Created || r.State.Phase == Waiting || r.State.Phase == Ready
@@ -68,7 +99,7 @@ func (r *Room) checkReady() {
 	s := r.State
 	s.Phase = Waiting
 	red, blue := r.counts()
-	if red == 0 || blue == 0 || red-blue > 1 || blue-red > 1 {
+	if len(s.Players) < 2 || (!solo(s.Settings.Mode) && (red == 0 || blue == 0 || red-blue > 1 || blue-red > 1)) {
 		return
 	}
 	for _, p := range s.Players {
@@ -105,6 +136,9 @@ func (r *Room) Join(id, name string, reconnect bool, now time.Time) string {
 		team := "RED"
 		if red, blue := r.counts(); red > blue {
 			team = "BLUE"
+		}
+		if solo(s.Settings.Mode) {
+			team = "SOLO"
 		}
 		var badge [8]byte
 		// An ArUco Original alias occupies the low ten bits of the first
@@ -154,6 +188,12 @@ func (r *Room) Leave(id string, permanent bool, now time.Time) {
 		return
 	}
 	s := r.State
+	if s.Phase == Completed || s.Phase == Closed {
+		return
+	}
+	if s.OperatorId == id {
+		r.cancelAction()
+	}
 	if s.Phase == Countdown {
 		s.Phase = Waiting
 		s.Remaining = 0
@@ -210,6 +250,12 @@ func (r *Room) Apply(id string, c *pb.Command, now time.Time) string {
 	if !m.Remember(c.EventId) {
 		return "duplicate"
 	}
+	if s.Phase == Countdown && c.Type == pb.Kind_PLAYER_READY && !c.Ready {
+		m.Move(player.Waiting)
+		s.Remaining = 0
+		r.checkReady()
+		return ""
+	}
 	r.Tick(now)
 	if !r.Lobby() {
 		return r.play(m, c, now)
@@ -236,6 +282,9 @@ func (r *Room) Apply(id string, c *pb.Command, now time.Time) string {
 			m.Move(player.Waiting)
 		}
 	case pb.Kind_SWITCH_TEAM:
+		if solo(s.Settings.Mode) {
+			return "no_teams"
+		}
 		if m.Team == "RED" {
 			m.Team = "BLUE"
 		} else {
@@ -250,9 +299,18 @@ func (r *Room) Apply(id string, c *pb.Command, now time.Time) string {
 		if !ok || int(v.Capacity) < len(r.Members) {
 			return "invalid_settings"
 		}
+		wasSolo := solo(s.Settings.Mode)
 		s.Settings = v
-		for _, p := range r.Members {
-			p.Move(player.Waiting)
+		r.Mode = strategy(v.Mode)
+		for i, p := range s.Players {
+			if solo(v.Mode) {
+				p.Team = "SOLO"
+			} else if wasSolo {
+				p.Team = []string{"RED", "BLUE"}[i%2]
+			}
+			if p.State != player.Disconnected {
+				r.Members[p.Id].Move(player.Waiting)
+			}
 		}
 	default:
 		return "invalid_command"

@@ -33,9 +33,12 @@ func main() {
 	defer cache.Close()
 	mux := http.NewServeMux()
 	hub := lobby.New(ctx, cache, config.Value("INSTANCE_ID", "arena-1"), config.Interval())
-	go results.Run(ctx, cache, config.Value("INSTANCE_ID", "arena-1"), config.Value("RPC_ADDR", "api:5010"), config.Secret("RPC_KEY", "/auth/rpc"), hub.Results)
+	go results.Run(ctx, cache, config.Value("INSTANCE_ID", "arena-1"), config.Value("RPC_ADDR", "api:5010"), config.Secret("RPC_KEY", "/auth/rpc"))
 	mux.HandleFunc("GET /metrics", hub.Metrics.Prometheus)
+	hub.Metrics.Cache = cache
+	hub.Metrics.Node = config.Value("INSTANCE_ID", "arena-1")
 	mux.HandleFunc("GET /internal/live", hub.Metrics.Live)
+	mux.HandleFunc("POST /internal/presence", hub.Metrics.Presence)
 	mux.Handle("GET /ws/v1", &transport.Gateway{API: config.Value("API", "http://api:5011"), Root: ctx, Hub: hub, Key: []byte(config.Secret("JWT_KEY", "/auth/jwt")), Cache: cache})
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /health/ready", func(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +60,14 @@ func main() {
 	<-ctx.Done()
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	drained := make(chan struct{})
+	go func() { hub.Wait(); close(drained) }()
 	if err := srv.Shutdown(shutdown); err != nil {
 		slog.Error("shutdown", "error", err)
+	}
+	select {
+	case <-drained:
+	case <-shutdown.Done():
+		slog.Error("drain timeout")
 	}
 }

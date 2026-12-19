@@ -62,3 +62,26 @@ await request("auth/login", 401, credentials);
 console.log(
   "PASS · validation, registration, role boundaries, profile settings, rotation, reuse, logout, deletion",
 );
+const racing = await request("auth/guest", 200, {});
+const [rotated, loggedOut] = await Promise.all([
+  fetch(base + "auth/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken: racing.refreshToken }),
+  }),
+  fetch(base + "auth/logout", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + racing.accessToken },
+  }),
+]);
+assert.equal(loggedOut.status, 204);
+assert([200, 401].includes(rotated.status));
+if (rotated.ok)
+  await request(
+    "players/me",
+    401,
+    undefined,
+    (await rotated.json()).accessToken,
+  );
+await request("players/me", 401, undefined, racing.accessToken);
+console.log("PASS · concurrent logout and rotation leave no active session");

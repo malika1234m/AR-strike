@@ -1,6 +1,6 @@
 # Native development and testing
 
-Use Go 1.26.4 or a compatible newer toolchain with a C compiler for race tests, .NET 10 SDK, Node 24, npm, Docker Compose v2 and OpenSSL. Use a disposable environment. The testing overlay exposes loopback-only database ports. Stop the regular stack before switching network configurations. Do not commit the generated environment.
+Use Go 1.26.12 or a compatible newer toolchain with a C compiler for race tests, .NET 10 SDK, Node 24, npm, Docker Compose v2 and OpenSSL. Use a disposable environment. The testing overlay exposes loopback-only database ports. Stop the regular stack before switching network configurations. Do not commit the generated environment.
 
 ## Database and sessions
 
@@ -20,7 +20,7 @@ api_pid=$!
 game_pid=$!
 ```
 
-Use a private development host. The native API listens on 5011 and the internal RPC on 5010. Block external access. The database migrates at startup and seeds the launch season, Team Deathmatch and two achievements. The examples work in the same shell after both readiness checks succeed.
+Use a private development host. The native API listens on 5011 and the internal RPC on 5010. Block external access. The database migrates at startup and seeds the launch season, four team modes, two solo modes and two achievements. The examples work in the same shell after both readiness checks succeed.
 
 ```sh
 curl -fsS "$API/health/ready"

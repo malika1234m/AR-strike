@@ -24,27 +24,31 @@ const (
 type Kind int32
 
 const (
-	Kind_UNSPECIFIED    Kind = 0
-	Kind_AUTHENTICATE   Kind = 1
-	Kind_LOBBY_CREATE   Kind = 2
-	Kind_LOBBY_JOIN     Kind = 3
-	Kind_LOBBY_LEAVE    Kind = 4
-	Kind_PLAYER_READY   Kind = 5
-	Kind_SWITCH_TEAM    Kind = 6
-	Kind_MATCH_START    Kind = 7
-	Kind_MATCH_STATE    Kind = 8
-	Kind_TAG_REQUEST    Kind = 9
-	Kind_TAG_ACCEPTED   Kind = 10
-	Kind_TAG_REJECTED   Kind = 11
-	Kind_RECHARGE       Kind = 12
-	Kind_PAUSE          Kind = 13
-	Kind_RESUME         Kind = 14
-	Kind_HEARTBEAT      Kind = 15
-	Kind_RECONNECT      Kind = 16
-	Kind_ERROR          Kind = 17
-	Kind_MATCH_FINISHED Kind = 18
-	Kind_CONFIGURE      Kind = 19
-	Kind_SPECTATE       Kind = 20
+	Kind_UNSPECIFIED      Kind = 0
+	Kind_AUTHENTICATE     Kind = 1
+	Kind_LOBBY_CREATE     Kind = 2
+	Kind_LOBBY_JOIN       Kind = 3
+	Kind_LOBBY_LEAVE      Kind = 4
+	Kind_PLAYER_READY     Kind = 5
+	Kind_SWITCH_TEAM      Kind = 6
+	Kind_MATCH_START      Kind = 7
+	Kind_MATCH_STATE      Kind = 8
+	Kind_TAG_REQUEST      Kind = 9
+	Kind_TAG_ACCEPTED     Kind = 10
+	Kind_TAG_REJECTED     Kind = 11
+	Kind_RECHARGE         Kind = 12
+	Kind_PAUSE            Kind = 13
+	Kind_RESUME           Kind = 14
+	Kind_HEARTBEAT        Kind = 15
+	Kind_RECONNECT        Kind = 16
+	Kind_ERROR            Kind = 17
+	Kind_MATCH_FINISHED   Kind = 18
+	Kind_CONFIGURE        Kind = 19
+	Kind_SPECTATE         Kind = 20
+	Kind_COLLECT          Kind = 21
+	Kind_PLANT            Kind = 22
+	Kind_DEFUSE           Kind = 23
+	Kind_CANCEL_OBJECTIVE Kind = 24
 )
 
 // Enum value maps for Kind.
@@ -71,29 +75,37 @@ var (
 		18: "MATCH_FINISHED",
 		19: "CONFIGURE",
 		20: "SPECTATE",
+		21: "COLLECT",
+		22: "PLANT",
+		23: "DEFUSE",
+		24: "CANCEL_OBJECTIVE",
 	}
 	Kind_value = map[string]int32{
-		"UNSPECIFIED":    0,
-		"AUTHENTICATE":   1,
-		"LOBBY_CREATE":   2,
-		"LOBBY_JOIN":     3,
-		"LOBBY_LEAVE":    4,
-		"PLAYER_READY":   5,
-		"SWITCH_TEAM":    6,
-		"MATCH_START":    7,
-		"MATCH_STATE":    8,
-		"TAG_REQUEST":    9,
-		"TAG_ACCEPTED":   10,
-		"TAG_REJECTED":   11,
-		"RECHARGE":       12,
-		"PAUSE":          13,
-		"RESUME":         14,
-		"HEARTBEAT":      15,
-		"RECONNECT":      16,
-		"ERROR":          17,
-		"MATCH_FINISHED": 18,
-		"CONFIGURE":      19,
-		"SPECTATE":       20,
+		"UNSPECIFIED":      0,
+		"AUTHENTICATE":     1,
+		"LOBBY_CREATE":     2,
+		"LOBBY_JOIN":       3,
+		"LOBBY_LEAVE":      4,
+		"PLAYER_READY":     5,
+		"SWITCH_TEAM":      6,
+		"MATCH_START":      7,
+		"MATCH_STATE":      8,
+		"TAG_REQUEST":      9,
+		"TAG_ACCEPTED":     10,
+		"TAG_REJECTED":     11,
+		"RECHARGE":         12,
+		"PAUSE":            13,
+		"RESUME":           14,
+		"HEARTBEAT":        15,
+		"RECONNECT":        16,
+		"ERROR":            17,
+		"MATCH_FINISHED":   18,
+		"CONFIGURE":        19,
+		"SPECTATE":         20,
+		"COLLECT":          21,
+		"PLANT":            22,
+		"DEFUSE":           23,
+		"CANCEL_OBJECTIVE": 24,
 	}
 )
 
@@ -125,14 +137,16 @@ func (Kind) EnumDescriptor() ([]byte, []int) {
 }
 
 type Settings struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Capacity      int32                  `protobuf:"varint,1,opt,name=capacity,proto3" json:"capacity,omitempty"`
-	Seconds       int32                  `protobuf:"varint,2,opt,name=seconds,proto3" json:"seconds,omitempty"`
-	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
-	Protection    int32                  `protobuf:"varint,4,opt,name=protection,proto3" json:"protection,omitempty"`
-	FriendlyFire  bool                   `protobuf:"varint,5,opt,name=friendly_fire,json=friendlyFire,proto3" json:"friendly_fire,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Capacity       int32                  `protobuf:"varint,1,opt,name=capacity,proto3" json:"capacity,omitempty"`
+	Seconds        int32                  `protobuf:"varint,2,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	Limit          int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	Protection     int32                  `protobuf:"varint,4,opt,name=protection,proto3" json:"protection,omitempty"`
+	FriendlyFire   bool                   `protobuf:"varint,5,opt,name=friendly_fire,json=friendlyFire,proto3" json:"friendly_fire,omitempty"`
+	Mode           string                 `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
+	RespawnSeconds int32                  `protobuf:"varint,7,opt,name=respawn_seconds,json=respawnSeconds,proto3" json:"respawn_seconds,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Settings) Reset() {
@@ -200,6 +214,20 @@ func (x *Settings) GetFriendlyFire() bool {
 	return false
 }
 
+func (x *Settings) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *Settings) GetRespawnSeconds() int32 {
+	if x != nil {
+		return x.RespawnSeconds
+	}
+	return 0
+}
+
 type Command struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Version       uint32                 `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
@@ -214,6 +242,8 @@ type Command struct {
 	Consent       bool                   `protobuf:"varint,10,opt,name=consent,proto3" json:"consent,omitempty"`
 	ArenaSafe     bool                   `protobuf:"varint,11,opt,name=arena_safe,json=arenaSafe,proto3" json:"arena_safe,omitempty"`
 	Marker        string                 `protobuf:"bytes,12,opt,name=marker,proto3" json:"marker,omitempty"`
+	Round         int32                  `protobuf:"varint,13,opt,name=round,proto3" json:"round,omitempty"`
+	Site          string                 `protobuf:"bytes,14,opt,name=site,proto3" json:"site,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -332,6 +362,20 @@ func (x *Command) GetMarker() string {
 	return ""
 }
 
+func (x *Command) GetRound() int32 {
+	if x != nil {
+		return x.Round
+	}
+	return 0
+}
+
+func (x *Command) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
 type Player struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -346,6 +390,13 @@ type Player struct {
 	Tags          int32                  `protobuf:"varint,10,opt,name=tags,proto3" json:"tags,omitempty"`
 	Attempts      int32                  `protobuf:"varint,11,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	Eliminations  int32                  `protobuf:"varint,12,opt,name=eliminations,proto3" json:"eliminations,omitempty"`
+	Assists       int32                  `protobuf:"varint,13,opt,name=assists,proto3" json:"assists,omitempty"`
+	Tokens        int32                  `protobuf:"varint,14,opt,name=tokens,proto3" json:"tokens,omitempty"`
+	Boost         bool                   `protobuf:"varint,15,opt,name=boost,proto3" json:"boost,omitempty"`
+	HealIn        int32                  `protobuf:"varint,16,opt,name=heal_in,json=healIn,proto3" json:"heal_in,omitempty"`
+	Blaster       string                 `protobuf:"bytes,17,opt,name=blaster,proto3" json:"blaster,omitempty"`
+	Damage        int32                  `protobuf:"varint,18,opt,name=damage,proto3" json:"damage,omitempty"`
+	RecoveryMs    int32                  `protobuf:"varint,19,opt,name=recovery_ms,json=recoveryMs,proto3" json:"recovery_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -464,21 +515,79 @@ func (x *Player) GetEliminations() int32 {
 	return 0
 }
 
+func (x *Player) GetAssists() int32 {
+	if x != nil {
+		return x.Assists
+	}
+	return 0
+}
+
+func (x *Player) GetTokens() int32 {
+	if x != nil {
+		return x.Tokens
+	}
+	return 0
+}
+
+func (x *Player) GetBoost() bool {
+	if x != nil {
+		return x.Boost
+	}
+	return false
+}
+
+func (x *Player) GetHealIn() int32 {
+	if x != nil {
+		return x.HealIn
+	}
+	return 0
+}
+
+func (x *Player) GetBlaster() string {
+	if x != nil {
+		return x.Blaster
+	}
+	return ""
+}
+
+func (x *Player) GetDamage() int32 {
+	if x != nil {
+		return x.Damage
+	}
+	return 0
+}
+
+func (x *Player) GetRecoveryMs() int32 {
+	if x != nil {
+		return x.RecoveryMs
+	}
+	return 0
+}
+
 type Snapshot struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
-	Host          string                 `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
-	Phase         string                 `protobuf:"bytes,3,opt,name=phase,proto3" json:"phase,omitempty"`
-	Settings      *Settings              `protobuf:"bytes,4,opt,name=settings,proto3" json:"settings,omitempty"`
-	Players       []*Player              `protobuf:"bytes,5,rep,name=players,proto3" json:"players,omitempty"`
-	Red           int32                  `protobuf:"varint,6,opt,name=red,proto3" json:"red,omitempty"`
-	Blue          int32                  `protobuf:"varint,7,opt,name=blue,proto3" json:"blue,omitempty"`
-	Remaining     int32                  `protobuf:"varint,8,opt,name=remaining,proto3" json:"remaining,omitempty"`
-	Paused        bool                   `protobuf:"varint,9,opt,name=paused,proto3" json:"paused,omitempty"`
-	Winner        string                 `protobuf:"bytes,10,opt,name=winner,proto3" json:"winner,omitempty"`
-	Mvp           string                 `protobuf:"bytes,11,opt,name=mvp,proto3" json:"mvp,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Code            string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Host            string                 `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
+	Phase           string                 `protobuf:"bytes,3,opt,name=phase,proto3" json:"phase,omitempty"`
+	Settings        *Settings              `protobuf:"bytes,4,opt,name=settings,proto3" json:"settings,omitempty"`
+	Players         []*Player              `protobuf:"bytes,5,rep,name=players,proto3" json:"players,omitempty"`
+	Red             int32                  `protobuf:"varint,6,opt,name=red,proto3" json:"red,omitempty"`
+	Blue            int32                  `protobuf:"varint,7,opt,name=blue,proto3" json:"blue,omitempty"`
+	Remaining       int32                  `protobuf:"varint,8,opt,name=remaining,proto3" json:"remaining,omitempty"`
+	Paused          bool                   `protobuf:"varint,9,opt,name=paused,proto3" json:"paused,omitempty"`
+	Winner          string                 `protobuf:"bytes,10,opt,name=winner,proto3" json:"winner,omitempty"`
+	Mvp             string                 `protobuf:"bytes,11,opt,name=mvp,proto3" json:"mvp,omitempty"`
+	Round           int32                  `protobuf:"varint,12,opt,name=round,proto3" json:"round,omitempty"`
+	Attackers       string                 `protobuf:"bytes,13,opt,name=attackers,proto3" json:"attackers,omitempty"`
+	PlantedSite     string                 `protobuf:"bytes,14,opt,name=planted_site,json=plantedSite,proto3" json:"planted_site,omitempty"`
+	OperatorId      string                 `protobuf:"bytes,15,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	ActionSite      string                 `protobuf:"bytes,16,opt,name=action_site,json=actionSite,proto3" json:"action_site,omitempty"`
+	ActionRemaining int32                  `protobuf:"varint,17,opt,name=action_remaining,json=actionRemaining,proto3" json:"action_remaining,omitempty"`
+	Intermission    bool                   `protobuf:"varint,18,opt,name=intermission,proto3" json:"intermission,omitempty"`
+	RoundWinner     string                 `protobuf:"bytes,19,opt,name=round_winner,json=roundWinner,proto3" json:"round_winner,omitempty"`
+	RoundReason     string                 `protobuf:"bytes,20,opt,name=round_reason,json=roundReason,proto3" json:"round_reason,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Snapshot) Reset() {
@@ -584,6 +693,69 @@ func (x *Snapshot) GetWinner() string {
 func (x *Snapshot) GetMvp() string {
 	if x != nil {
 		return x.Mvp
+	}
+	return ""
+}
+
+func (x *Snapshot) GetRound() int32 {
+	if x != nil {
+		return x.Round
+	}
+	return 0
+}
+
+func (x *Snapshot) GetAttackers() string {
+	if x != nil {
+		return x.Attackers
+	}
+	return ""
+}
+
+func (x *Snapshot) GetPlantedSite() string {
+	if x != nil {
+		return x.PlantedSite
+	}
+	return ""
+}
+
+func (x *Snapshot) GetOperatorId() string {
+	if x != nil {
+		return x.OperatorId
+	}
+	return ""
+}
+
+func (x *Snapshot) GetActionSite() string {
+	if x != nil {
+		return x.ActionSite
+	}
+	return ""
+}
+
+func (x *Snapshot) GetActionRemaining() int32 {
+	if x != nil {
+		return x.ActionRemaining
+	}
+	return 0
+}
+
+func (x *Snapshot) GetIntermission() bool {
+	if x != nil {
+		return x.Intermission
+	}
+	return false
+}
+
+func (x *Snapshot) GetRoundWinner() string {
+	if x != nil {
+		return x.RoundWinner
+	}
+	return ""
+}
+
+func (x *Snapshot) GetRoundReason() string {
+	if x != nil {
+		return x.RoundReason
 	}
 	return ""
 }
@@ -711,6 +883,8 @@ type Participant struct {
 	Tags          int32                  `protobuf:"varint,3,opt,name=tags,proto3" json:"tags,omitempty"`
 	Attempts      int32                  `protobuf:"varint,4,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	Eliminations  int32                  `protobuf:"varint,5,opt,name=eliminations,proto3" json:"eliminations,omitempty"`
+	Assists       int32                  `protobuf:"varint,6,opt,name=assists,proto3" json:"assists,omitempty"`
+	Tokens        int32                  `protobuf:"varint,7,opt,name=tokens,proto3" json:"tokens,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -780,6 +954,20 @@ func (x *Participant) GetEliminations() int32 {
 	return 0
 }
 
+func (x *Participant) GetAssists() int32 {
+	if x != nil {
+		return x.Assists
+	}
+	return 0
+}
+
+func (x *Participant) GetTokens() int32 {
+	if x != nil {
+		return x.Tokens
+	}
+	return 0
+}
+
 type Result struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MatchId       string                 `protobuf:"bytes,1,opt,name=match_id,json=matchId,proto3" json:"match_id,omitempty"`
@@ -787,6 +975,7 @@ type Result struct {
 	Blue          int32                  `protobuf:"varint,3,opt,name=blue,proto3" json:"blue,omitempty"`
 	Players       []*Participant         `protobuf:"bytes,4,rep,name=players,proto3" json:"players,omitempty"`
 	Mvp           string                 `protobuf:"bytes,5,opt,name=mvp,proto3" json:"mvp,omitempty"`
+	Mode          string                 `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -856,6 +1045,13 @@ func (x *Result) GetMvp() string {
 	return ""
 }
 
+func (x *Result) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
 type Receipt struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Recorded      bool                   `protobuf:"varint,1,opt,name=recorded,proto3" json:"recorded,omitempty"`
@@ -904,7 +1100,7 @@ var File_v1_proto protoreflect.FileDescriptor
 
 const file_v1_proto_rawDesc = "" +
 	"\n" +
-	"\bv1.proto\x12\tstrike.v1\"\x9b\x01\n" +
+	"\bv1.proto\x12\tstrike.v1\"\xd8\x01\n" +
 	"\bSettings\x12\x1a\n" +
 	"\bcapacity\x18\x01 \x01(\x05R\bcapacity\x12\x18\n" +
 	"\aseconds\x18\x02 \x01(\x05R\aseconds\x12\x14\n" +
@@ -912,7 +1108,9 @@ const file_v1_proto_rawDesc = "" +
 	"\n" +
 	"protection\x18\x04 \x01(\x05R\n" +
 	"protection\x12#\n" +
-	"\rfriendly_fire\x18\x05 \x01(\bR\ffriendlyFire\"\xd2\x02\n" +
+	"\rfriendly_fire\x18\x05 \x01(\bR\ffriendlyFire\x12\x12\n" +
+	"\x04mode\x18\x06 \x01(\tR\x04mode\x12'\n" +
+	"\x0frespawn_seconds\x18\a \x01(\x05R\x0erespawnSeconds\"\xfc\x02\n" +
 	"\aCommand\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\rR\aversion\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x10\n" +
@@ -927,7 +1125,9 @@ const file_v1_proto_rawDesc = "" +
 	" \x01(\bR\aconsent\x12\x1d\n" +
 	"\n" +
 	"arena_safe\x18\v \x01(\bR\tarenaSafe\x12\x16\n" +
-	"\x06marker\x18\f \x01(\tR\x06marker\"\xa4\x02\n" +
+	"\x06marker\x18\f \x01(\tR\x06marker\x12\x14\n" +
+	"\x05round\x18\r \x01(\x05R\x05round\x12\x12\n" +
+	"\x04site\x18\x0e \x01(\tR\x04site\"\xd8\x03\n" +
 	"\x06Player\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -941,7 +1141,15 @@ const file_v1_proto_rawDesc = "" +
 	"\x04tags\x18\n" +
 	" \x01(\x05R\x04tags\x12\x1a\n" +
 	"\battempts\x18\v \x01(\x05R\battempts\x12\"\n" +
-	"\feliminations\x18\f \x01(\x05R\feliminations\"\xac\x02\n" +
+	"\feliminations\x18\f \x01(\x05R\feliminations\x12\x18\n" +
+	"\aassists\x18\r \x01(\x05R\aassists\x12\x16\n" +
+	"\x06tokens\x18\x0e \x01(\x05R\x06tokens\x12\x14\n" +
+	"\x05boost\x18\x0f \x01(\bR\x05boost\x12\x17\n" +
+	"\aheal_in\x18\x10 \x01(\x05R\x06healIn\x12\x18\n" +
+	"\ablaster\x18\x11 \x01(\tR\ablaster\x12\x16\n" +
+	"\x06damage\x18\x12 \x01(\x05R\x06damage\x12\x1f\n" +
+	"\vrecovery_ms\x18\x13 \x01(\x05R\n" +
+	"recoveryMs\"\xda\x04\n" +
 	"\bSnapshot\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x14\n" +
@@ -954,7 +1162,18 @@ const file_v1_proto_rawDesc = "" +
 	"\x06paused\x18\t \x01(\bR\x06paused\x12\x16\n" +
 	"\x06winner\x18\n" +
 	" \x01(\tR\x06winner\x12\x10\n" +
-	"\x03mvp\x18\v \x01(\tR\x03mvp\"\xae\x02\n" +
+	"\x03mvp\x18\v \x01(\tR\x03mvp\x12\x14\n" +
+	"\x05round\x18\f \x01(\x05R\x05round\x12\x1c\n" +
+	"\tattackers\x18\r \x01(\tR\tattackers\x12!\n" +
+	"\fplanted_site\x18\x0e \x01(\tR\vplantedSite\x12\x1f\n" +
+	"\voperator_id\x18\x0f \x01(\tR\n" +
+	"operatorId\x12\x1f\n" +
+	"\vaction_site\x18\x10 \x01(\tR\n" +
+	"actionSite\x12)\n" +
+	"\x10action_remaining\x18\x11 \x01(\x05R\x0factionRemaining\x12\"\n" +
+	"\fintermission\x18\x12 \x01(\bR\fintermission\x12!\n" +
+	"\fround_winner\x18\x13 \x01(\tR\vroundWinner\x12!\n" +
+	"\fround_reason\x18\x14 \x01(\tR\vroundReason\"\xae\x02\n" +
 	"\x05Event\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\rR\aversion\x12\x19\n" +
 	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x10\n" +
@@ -967,21 +1186,24 @@ const file_v1_proto_rawDesc = "" +
 	"\bsnapshot\x18\b \x01(\v2\x13.strike.v1.SnapshotR\bsnapshot\x12\x14\n" +
 	"\x05error\x18\t \x01(\tR\x05error\x12\x1b\n" +
 	"\tplayer_id\x18\n" +
-	" \x01(\tR\bplayerId\"\x85\x01\n" +
+	" \x01(\tR\bplayerId\"\xb7\x01\n" +
 	"\vParticipant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04team\x18\x02 \x01(\tR\x04team\x12\x12\n" +
 	"\x04tags\x18\x03 \x01(\x05R\x04tags\x12\x1a\n" +
 	"\battempts\x18\x04 \x01(\x05R\battempts\x12\"\n" +
-	"\feliminations\x18\x05 \x01(\x05R\feliminations\"\x8d\x01\n" +
+	"\feliminations\x18\x05 \x01(\x05R\feliminations\x12\x18\n" +
+	"\aassists\x18\x06 \x01(\x05R\aassists\x12\x16\n" +
+	"\x06tokens\x18\a \x01(\x05R\x06tokens\"\xa1\x01\n" +
 	"\x06Result\x12\x19\n" +
 	"\bmatch_id\x18\x01 \x01(\tR\amatchId\x12\x10\n" +
 	"\x03red\x18\x02 \x01(\x05R\x03red\x12\x12\n" +
 	"\x04blue\x18\x03 \x01(\x05R\x04blue\x120\n" +
 	"\aplayers\x18\x04 \x03(\v2\x16.strike.v1.ParticipantR\aplayers\x12\x10\n" +
-	"\x03mvp\x18\x05 \x01(\tR\x03mvp\"%\n" +
+	"\x03mvp\x18\x05 \x01(\tR\x03mvp\x12\x12\n" +
+	"\x04mode\x18\x06 \x01(\tR\x04mode\"%\n" +
 	"\aReceipt\x12\x1a\n" +
-	"\brecorded\x18\x01 \x01(\bR\brecorded*\xd5\x02\n" +
+	"\brecorded\x18\x01 \x01(\bR\brecorded*\x8f\x03\n" +
 	"\x04Kind\x12\x0f\n" +
 	"\vUNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fAUTHENTICATE\x10\x01\x12\x10\n" +
@@ -1006,7 +1228,12 @@ const file_v1_proto_rawDesc = "" +
 	"\x05ERROR\x10\x11\x12\x12\n" +
 	"\x0eMATCH_FINISHED\x10\x12\x12\r\n" +
 	"\tCONFIGURE\x10\x13\x12\f\n" +
-	"\bSPECTATE\x10\x142<\n" +
+	"\bSPECTATE\x10\x14\x12\v\n" +
+	"\aCOLLECT\x10\x15\x12\t\n" +
+	"\x05PLANT\x10\x16\x12\n" +
+	"\n" +
+	"\x06DEFUSE\x10\x17\x12\x14\n" +
+	"\x10CANCEL_OBJECTIVE\x10\x182<\n" +
 	"\aResults\x121\n" +
 	"\bComplete\x12\x11.strike.v1.Result\x1a\x12.strike.v1.ReceiptBVZFgithub.com/malika1234m/AR-strike/services/game-server-go/internal/wire\xaa\x02\vStrike.Wireb\x06proto3"
 

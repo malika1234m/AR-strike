@@ -1,0 +1,5 @@
+# Build the mobile alpha
+
+Follow [the scene generator and platform setup](MOBILE.md) using licensed Unity 6000.0.62f1. Regenerate the scene on a clean import and check Arena, AR Session, camera manager, background and XR origin bindings. Use portrait, Both input backends, ARM64 IL2CPP, optional XR and HTTPS. Use the rear camera with XR initialization off by default. Android builds target API 24 or the higher minimum imposed by installed packages. iOS needs Xcode and a signed profile. Only the optional XR path needs an ARCore-certified device or ARKit-capable phone and XR Project Validation. No Android or iOS version has passed field certification.
+
+Register arstrike://join links in the target manifest or URL types. Confirm a link pre-fills a code without auto-joining. The iOS native share bridge is under Assets/Plugins/iOS. Exercise Android intent sharing with and without a compatible app. Never include signing material in a build archive. Run EditMode and PlayMode in the licensed editor and capture build logs before starting the [device matrix](PHYSICAL_DEVICE_TEST_MATRIX.md).

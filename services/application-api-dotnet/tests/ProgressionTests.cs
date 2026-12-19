@@ -18,8 +18,13 @@ public class ProgressionTests
         Assert.Equal(expected ? 75 : 25, Progression.Award(expected, 5));
     }
 
-    [Fact]
-    public async Task DuplicateSubmissionsCommitOnce()
+    [Theory]
+    [InlineData("TDM",1,false)]
+    [InlineData("SND",4,false)]
+    [InlineData("FFA",5,false)]
+    [InlineData("FFA",5,true)]
+    [InlineData("GUN",6,false)]
+    public async Task DuplicateSubmissionsCommitOnce(string kind, int modeId, bool tied)
     {
         var connection = new NpgsqlConnectionStringBuilder
         {
@@ -35,9 +40,10 @@ public class ProgressionTests
         db.AddRange(a,b);
         await db.SaveChangesAsync();
         var id = Guid.NewGuid();
-        var result = new Result { MatchId = id.ToString(), Red = 1, Mvp = a.Id.ToString() };
-        result.Players.Add(new Participant { Id = a.Id.ToString(), Team = "RED", Tags = 4, Attempts = 4, Eliminations = 1 });
-        result.Players.Add(new Participant { Id = b.Id.ToString(), Team = "BLUE" });
+        bool solo = kind is "FFA" or "GUN";
+        var result = new Result { MatchId = id.ToString(), Mode = kind, Red = solo ? 0 : 1, Mvp = a.Id.ToString() };
+        result.Players.Add(new Participant { Id = a.Id.ToString(), Team = solo ? "SOLO" : "RED", Tags = 4, Attempts = 4, Eliminations = 1 });
+        result.Players.Add(new Participant { Id = b.Id.ToString(), Team = solo ? "SOLO" : "BLUE", Tags = 4, Attempts = 4, Eliminations = tied ? 1 : 0 });
         async Task<bool> Submit()
         {
             await using var service = new Database(options);
@@ -49,8 +55,12 @@ public class ProgressionTests
             db.ChangeTracker.Clear();
             var stats = await db.PlayerStatistics.SingleAsync(x => x.UserId == a.Id);
             Assert.Equal(1, stats.Games);
-            Assert.Equal(74, stats.Xp);
-            Assert.Equal(2, await db.PlayerAchievements.CountAsync(x => x.UserId == a.Id));
+            Assert.Equal(tied ? 24 : 74, stats.Xp);
+            Assert.Equal(tied ? 0 : 1, stats.Wins);
+            Assert.Equal(0, (await db.PlayerStatistics.SingleAsync(x => x.UserId == b.Id)).Wins);
+            Assert.Equal(modeId, (await db.Matches.SingleAsync(x => x.Id == id)).ModeId);
+            Assert.Equal(solo && !tied ? a.Id : (Guid?)null, (await db.MatchResults.SingleAsync(x => x.GameId == id)).SoloWinner);
+            Assert.Equal(tied ? 1 : 2, await db.PlayerAchievements.CountAsync(x => x.UserId == a.Id));
         }
         finally
         {

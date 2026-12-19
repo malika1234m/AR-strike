@@ -8,6 +8,10 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Validate deployment configuration
+        run: |
+          docker compose config -q
+          docker compose -f docker-compose.yml -f infrastructure/docker/test.yml config -q
       - uses: actions/setup-go@v5
         with:
           go-version-file: services/game-server-go/go.mod
@@ -25,13 +29,15 @@ jobs:
         run: |
           test -z "$(gofmt -l cmd internal)"
           go vet ./...
+          go test -cover ./...
           go test -race ./...
           go run golang.org/x/vuln/cmd/govulncheck@latest ./...
       - name: Dashboard checks
         working-directory: apps/admin-dashboard
-        run: npm ci && npm test && npm run build && npm audit --audit-level=high
+        run: npm ci && npm run lint && npm test && npm run build && npm audit --audit-level=high
       - name: Build application and run PostgreSQL tests
         run: |
+          dotnet restore services/application-api-dotnet/tests -p:NuGetAuditMode=all -warnaserror:NU1901,NU1902,NU1903,NU1904
           dotnet build services/application-api-dotnet/src -c Release
           dotnet list services/application-api-dotnet/src package --vulnerable --include-transitive
           docker compose -f docker-compose.yml -f infrastructure/docker/test.yml up -d --wait postgres redis
@@ -43,16 +49,27 @@ jobs:
           docker compose up -d --build --wait --wait-timeout 300
           make integration
       - name: Scan images
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ar-strike-api:latest
           severity: CRITICAL,HIGH
-          ignore-unfixed: true
           exit-code: 1
       - name: Scan game and dashboard
         run: |
-          for image in ar-strike-game ar-strike-admin; do
-            trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$image:latest"
+          for image in ar-strike-game ar-strike-admin ar-strike-nginx; do
+            trivy image --exit-code 1 --severity HIGH,CRITICAL "$image:latest"
           done
+      - name: Scan sources and prepare build evidence
+        run: |
+          trivy fs --scanners secret --exit-code 1 .
+          git archive -o arena-source.zip HEAD
+          docker compose images > images.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-alpha
+          path: |
+            arena-source.zip
+            images.txt
+          retention-days: 7
       - if: always()
         run: docker compose down

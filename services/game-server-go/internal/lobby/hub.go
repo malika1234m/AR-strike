@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base32"
+	"github.com/malika1234m/AR-strike/services/game-server-go/internal/results"
 	"github.com/malika1234m/AR-strike/services/game-server-go/internal/telemetry"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -53,7 +55,7 @@ func (a *Actor) Do(ctx context.Context, p *Peer, c *pb.Command) bool {
 
 type Hub struct {
 	Metrics  telemetry.Metrics
-	Results  chan *pb.Result
+	workers  sync.WaitGroup
 	ctx      context.Context
 	cache    *redis.Client
 	node     string
@@ -63,7 +65,7 @@ type Hub struct {
 }
 
 func New(ctx context.Context, cache *redis.Client, node string, interval time.Duration) *Hub {
-	return &Hub{Results: make(chan *pb.Result, 1024), ctx: ctx, cache: cache, node: node, interval: interval, rooms: map[string]*Actor{}}
+	return &Hub{ctx: ctx, cache: cache, node: node, interval: interval, rooms: map[string]*Actor{}}
 }
 func (h *Hub) Find(ctx context.Context, c *pb.Command) (*Actor, string) {
 	if c.Type != pb.Kind_LOBBY_CREATE {
@@ -87,19 +89,29 @@ func (h *Hub) Find(ctx context.Context, c *pb.Command) (*Actor, string) {
 		return nil, "unavailable"
 	}
 	code := base32.StdEncoding.EncodeToString(data[:])
-	if !h.cache.SetNX(ctx, "room:"+code, h.node, 2*time.Hour).Val() {
+	r := match.New(code, settings, time.Now())
+	if !h.cache.SetNX(ctx, "room:"+code, r.ID, 2*time.Hour).Val() {
 		return nil, "try_again"
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.rooms) >= 1024 || h.rooms[code] != nil {
+	if h.ctx.Err() != nil || len(h.rooms) >= 1024 || h.rooms[code] != nil {
+		h.cache.Del(ctx, "room:"+code)
 		return nil, "busy"
 	}
 	a := &Actor{make(chan Request, 64), make(chan struct{})}
 	h.rooms[code] = a
-	go h.run(a, match.New(code, settings, time.Now()))
+	h.workers.Go(func() { h.run(a, r) })
 	return a, ""
 }
+
+func (h *Hub) Wait() {
+	h.mu.Lock()
+	h.mu.Unlock()
+	h.workers.Wait()
+}
+
+var releaseRoom = redis.NewScript(`if redis.call("get",KEYS[1])==ARGV[1] then return redis.call("del",KEYS[1]) end;return 0`)
 
 // Only this goroutine accesses the room. Send serializes before returning.
 func (h *Hub) run(a *Actor, r *match.Room) {
@@ -113,19 +125,38 @@ func (h *Hub) run(a *Actor, r *match.Room) {
 		h.mu.Lock()
 		delete(h.rooms, r.State.Code)
 		h.mu.Unlock()
-		h.cache.Del(h.ctx, "room:"+r.State.Code)
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		releaseRoom.Run(ctx, h.cache, []string{"room:" + r.State.Code}, r.ID)
 	}()
 	tick := time.NewTicker(h.interval)
 	defer tick.Stop()
 	published := false
+	created := time.Now()
+	var retry time.Time
+	persist := func() bool {
+		if published || r.State.Phase != match.Completed {
+			return true
+		}
+		if time.Now().Before(retry) {
+			return false
+		}
+		ctx, stop := context.WithTimeout(context.Background(), 800*time.Millisecond)
+		defer stop()
+		if results.Store(ctx, h.cache, h.node, r.Result()) != nil {
+			retry = time.Now().Add(time.Second)
+			h.Metrics.StoreFailures.Add(1)
+			slog.Error("waiting for outbox", "match", r.ID)
+			return false
+		}
+		published = true
+		r.Changed = time.Now()
+		return true
+	}
 	broadcast := func(reply string) {
 		h.Metrics.Put(r.ID, len(peers), r.State)
-		if !published && r.State.Phase == match.Completed {
-			select {
-			case h.Results <- r.Result():
-				published = true
-			default:
-			}
+		if !persist() {
+			return
 		}
 		for _, p := range peers {
 			kind := pb.Kind_MATCH_STATE
@@ -148,10 +179,21 @@ func (h *Hub) run(a *Actor, r *match.Room) {
 	for {
 		select {
 		case <-h.ctx.Done():
+			retry = time.Time{}
+			if !persist() {
+				slog.Error("shutdown with unsaved match", "match", r.ID)
+			}
 			return
 		case <-tick.C:
 			now := time.Now()
 			cleanup(now)
+			if r.State.Phase == match.Completed && !published {
+				broadcast("")
+				continue
+			}
+			if now.Sub(created) >= 115*time.Minute {
+				r.State.Phase = match.Closed
+			}
 			r.Tick(now)
 			broadcast("")
 			if r.State.Phase == match.Closed {
@@ -162,6 +204,11 @@ func (h *Hub) run(a *Actor, r *match.Room) {
 			now := time.Now()
 			cleanup(now)
 			var problem string
+			if r.State.Phase == match.Completed && !published {
+				p.Send(&pb.Event{Type: pb.Kind_ERROR, Error: "saving_result", ReplyTo: c.EventId})
+				req.Ack <- false
+				continue
+			}
 			switch c.Type {
 			case pb.Kind_LOBBY_CREATE, pb.Kind_LOBBY_JOIN, pb.Kind_RECONNECT:
 				problem = r.Join(p.ID, p.Name, c.Type == pb.Kind_RECONNECT, now)
@@ -190,7 +237,10 @@ func (h *Hub) run(a *Actor, r *match.Room) {
 				}
 				p.Send(&pb.Event{Type: kind, Error: problem, ReplyTo: c.EventId, MatchId: r.ID})
 			} else {
-				if c.Type == pb.Kind_TAG_REQUEST {
+				if c.Type == pb.Kind_RECONNECT {
+					h.Metrics.Restored.Add(1)
+				}
+				if c.Type == pb.Kind_TAG_REQUEST && persist() {
 					p.Send(&pb.Event{Type: pb.Kind_TAG_ACCEPTED, MatchId: r.ID, ReplyTo: c.EventId, Snapshot: r.State})
 				}
 				broadcast(c.EventId)

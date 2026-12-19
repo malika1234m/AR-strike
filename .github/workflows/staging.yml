@@ -27,7 +27,7 @@ jobs:
           docker compose up -d --build --wait --wait-timeout 300
           node tests/end-to-end/auth.mjs
           node tests/end-to-end/arena.mjs
-          for service in game api admin; do
+          for service in game api admin nginx; do
             dst="$REGISTRY/ar-strike/$service:$GITHUB_SHA"
             docker tag "ar-strike-$service:latest" "$dst"
             docker push "$dst"

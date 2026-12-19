@@ -108,6 +108,24 @@ namespace Strike.Infrastructure.Migrations
                     b.ToTable("MatchParticipants");
                 });
 
+            modelBuilder.Entity("Strike.Domain.Friendship", b =>
+                {
+                    b.Property<Guid>("Sender")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Recipient")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Accepted")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Sender", "Recipient");
+
+                    b.HasIndex("Recipient");
+
+                    b.ToTable("Friends");
+                });
+
             modelBuilder.Entity("Strike.Domain.Game", b =>
                 {
                     b.Property<Guid>("Id")
@@ -155,6 +173,31 @@ namespace Strike.Infrastructure.Migrations
                         {
                             Id = 1,
                             Name = "Team Deathmatch"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "Medic"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "Energy Hunt"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "Search and Destroy"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "Free-for-All"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "Gun Game"
                         });
                 });
 
@@ -172,9 +215,14 @@ namespace Strike.Infrastructure.Migrations
                     b.Property<int>("Red")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SoloWinner")
+                        .HasColumnType("uuid");
+
                     b.HasKey("GameId");
 
                     b.HasIndex("Mvp");
+
+                    b.HasIndex("SoloWinner");
 
                     b.ToTable("MatchResults");
                 });
@@ -218,6 +266,8 @@ namespace Strike.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Author");
+
+                    b.HasIndex("Created");
 
                     b.HasIndex("Subject");
 
@@ -371,6 +421,21 @@ namespace Strike.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Strike.Domain.Friendship", b =>
+                {
+                    b.HasOne("Strike.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("Recipient")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Strike.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("Sender")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Strike.Domain.Game", b =>
                 {
                     b.HasOne("Strike.Domain.Mode", null)
@@ -397,6 +462,11 @@ namespace Strike.Infrastructure.Migrations
                     b.HasOne("Strike.Domain.User", null)
                         .WithMany()
                         .HasForeignKey("Mvp")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Strike.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("SoloWinner")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

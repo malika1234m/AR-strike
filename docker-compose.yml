@@ -26,6 +26,7 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "192mb", "--maxmemory-policy", "noeviction"]
+    mem_limit: 320m
     volumes: [cache:/data]
     healthcheck:
       <<: *probe
@@ -36,6 +37,8 @@ services:
       dockerfile: services/application-api-dotnet/Dockerfile
     volumes: [dbkey:/db:ro, authkeys:/auth:ro]
     environment:
+      TRUST_EDGE: "true"
+      RELEASE_VERSION: ${RELEASE_VERSION:-local}
       NO_PROXY: "${NO_PROXY:-localhost,127.0.0.1},api,game,redis,postgres"
       no_proxy: "${no_proxy:-localhost,127.0.0.1},api,game,redis,postgres"
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -47,6 +50,8 @@ services:
   game:
     build:
       context: services/game-server-go
+    mem_limit: 512m
+    stop_grace_period: 10s
     volumes: [authkeys:/auth:ro]
     depends_on:
       redis: {condition: service_healthy}
@@ -65,7 +70,9 @@ services:
       <<: *probe
       test: [CMD, wget, -Y, "off", -qO-, http://127.0.0.1:8080/]
   nginx:
-    image: nginxinc/nginx-unprivileged:1.28-alpine
+    build:
+      context: apps/admin-dashboard
+      target: web
     depends_on:
       game: {condition: service_healthy}
       admin: {condition: service_healthy}
@@ -80,6 +87,7 @@ services:
     profiles: [monitoring]
     volumes:
       - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/strike.yml:/etc/prometheus/strike.yml:ro
       - metrics:/prometheus
     healthcheck:
       <<: *probe

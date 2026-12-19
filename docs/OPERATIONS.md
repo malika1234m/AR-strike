@@ -46,7 +46,7 @@ Compare migrations, users and outcomes against the backup point. Restore to a se
 
 ## Staging and deployment
 
-Terraform in infrastructure/terraform defines three immutable ECR repositories and a private EC2 instance. It requires explicit existing networking, image, IAM instance profile and security group inputs. No AWS resources are needed for the local MVP. Review [costs](COSTS.md) before creating a plan. Do not apply without explicit cost approval.
+Terraform in infrastructure/terraform defines four immutable ECR repositories and a private EC2 instance. It requires explicit existing networking, image, IAM instance profile and security group inputs. No AWS resources are needed for the local MVP. Review [costs](COSTS.md) before creating a plan. Do not apply without explicit cost approval.
 
 Use a hardened x86_64 image with SSM Agent, Docker Compose, AWS CLI, host TLS termination and controlled egress to ECR, SSM and required base-image registries. Provide SSM and ECR read permissions to the instance. Put the reviewed release’s Compose, infrastructure and scripts tree at /opt/ar-strike. Use a private ingress or VPN. Restrict inbound traffic to the authorized TLS endpoint. Keep all data volumes and keys across releases.
 
@@ -59,3 +59,7 @@ The checks workflow verifies builds, tests, audits and image scans. Configure a 
 - **Room cannot start** — require both teams, a size difference no greater than one, all connected and ready, and the current host. A change to settings clears readiness.
 - **Registry certificate failure** — use a trusted builder or mount your organization’s CA as a temporary BuildKit secret. Never commit it or disable TLS verification. VFS storage may duplicate entire SDK layers. Use native development or a larger builder.
 - **Blank camera** — check OS permission, foreground state, XR loader, AR background renderer and grayscale support. Keep play in simulation while diagnosing.
+
+## Alpha observability changes
+
+The monitoring profile now scrapes game and API counters and loads strike.yml. Inspect strike_result_queue, strike_store_failures_total, strike_redis_up, strike_api_errors_total and strike_reconnections_total. Check the current alert in the Prometheus rules view before routing notifications. Configure external receivers separately. See [deployment gates](DEPLOYMENT_GUIDE.md) for rollout and internal security requirements.

@@ -1,0 +1,12 @@
+groups:
+  - name: arena
+    rules:
+      - alert: ArenaDependencyUnavailable
+        expr: up{job=~"game|api"} == 0 or strike_redis_up == 0
+        for: 2m
+        annotations:
+          summary: "Check service readiness and private network connectivity"
+      - alert: ResultWriteFailures
+        expr: increase(strike_store_failures_total[5m]) > 0
+        annotations:
+          summary: "Inspect Redis capacity and the result outbox before restarting"
