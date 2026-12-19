@@ -7,7 +7,7 @@ namespace Strike.Mobile
     public static class ClientRules
     {
         public static bool ValidCode(string code) => code?.Length==8 && code.All(c=>c>='A'&&c<='Z'||c>='2'&&c<='7');
-        public static bool CanTag(bool active,string marker,int energy) => active&&energy>0&&BadgeDetector.Alias(marker)>=0;
+        public static bool CanTag(bool active,string marker,int energy) => active&&energy>0&&BadgeDetector.Valid(marker);
         public static string Gate(int red,int blue,int waiting)
         {
             if(red==0||blue==0)return "Invite at least one player per team";
@@ -21,7 +21,7 @@ namespace Strike.Mobile
         public string Selection { get; set; }
         public string Observe(byte[] gray,int width,int height,IEnumerable<string> roster,out float confidence)
         {
-            bool found=BadgeDetector.Alias(Selection)>=0&&roster!=null&&roster.Count(s=>s==Selection)==1;
+            bool found=BadgeDetector.Valid(Selection)&&roster!=null&&roster.Count(s=>s==Selection)==1;
             confidence=found?1:0;
             return found?Selection:null;
         }

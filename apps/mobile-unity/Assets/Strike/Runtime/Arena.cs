@@ -16,8 +16,13 @@ namespace Strike.Mobile
         JObject state;
         JToken self;
         string screen="Sign in", username="", password="", code="", notice="", overlay="";
-        bool consent, safe, busy, localPause, simulation=true, haptic=true;
+        bool consent, safe, busy, localPause, simulation, haptic=true;
         float ping, sent, pulse, started;
+        float firedAt = -10, nextAction, impactUntil, feedbackUntil;
+        int damage;
+        bool showBadge, pendingShot;
+        string feedback;
+        bool Playing => Active && !showBadge && session?.Online==true;
         int capacity=8, seconds=600, score=30, practice, epoch;
         string mode="TDM";
         Vector2 scroll;
@@ -26,11 +31,13 @@ namespace Strike.Mobile
         string Phase => (string)state?["phase"];
         bool Live => Phase=="IN_PROGRESS" && !localPause && !(bool)state["paused"];
         bool Active => Live && (string)self?["state"]=="ACTIVE" && screen=="Room";
-        JToken Target => state?["players"]?.FirstOrDefault(p => (string)p["team"]!=(string)self?["team"] && (string)p["state"]=="ACTIVE");
+        JToken Target => state?["players"]?.FirstOrDefault(p =>
+            (string)p["team"]!=(string)self?["team"] && Aim.Eligible(self,p,state["settings"]));
 
         void Awake()
         {
             StopCamera(); LoadOptions();
+            simulation = !Application.isMobilePlatform;
             started=Time.unscaledTime;
             if(!PlayerPrefs.HasKey("intro"))screen="Welcome";
             Screen.orientation=ScreenOrientation.Portrait;
@@ -86,7 +93,17 @@ namespace Strike.Mobile
             string type=(string)evt["type"];
             if(type=="HEARTBEAT")ping=(Time.unscaledTime-sent)*1000;
             if(type=="AUTHENTICATE")screen=session.Code==null?(code==""?"Home":"Join"):"Restoring";
-            if(type=="TAG_ACCEPTED")Confirm();
+            if(type=="TAG_ACCEPTED" || type=="TAG_REJECTED")
+            {
+                pendingShot=false;
+                if(type=="TAG_ACCEPTED")
+                {
+                    Confirm();
+                    feedback="CONTACT CONFIRMED";
+                    feedbackUntil=Time.unscaledTime+.65f;
+                    notice="";
+                }
+            }
             if(type=="LOBBY_LEAVE"){ReturnHome();return;}
             if(!string.IsNullOrEmpty((string)evt["error"]))
             {
@@ -104,6 +121,16 @@ namespace Strike.Mobile
             self=snap["players"].FirstOrDefault(p=>(string)p["id"]==session.Id);
             if(self==null){ReturnHome();return;}
             screen="Room";
+            if(!Playing) StopCamera();
+            else if(sight.Marker!=null && sight.Stable && sight.Target(state,self,Time.unscaledTime)==null)
+                ClearSight();
+            int lost=Aim.Damage(previous,self);
+            if(lost>0 && phase=="IN_PROGRESS")
+            {
+                damage=lost;
+                impactUntil=Time.unscaledTime+.7f;
+                if((string)self["state"]=="ACTIVE")Confirm(11);
+            }
             if((string)previous?["team"]!=(string)self["team"])Cue(2);
             if(oldHost!=null&&Host&&oldHost!=session.Id)notice="You now host this room";
             if(Phase=="COUNTDOWN"&&oldClock!=(int)snap["remaining"])Cue(1);
@@ -122,13 +149,18 @@ namespace Strike.Mobile
         void Confirm(int id=3)
         {
             if(id==3&&customChime?.Asset is AudioClip clip)fx.PlayOneShot(clip,effects);else Cue(id);
-            pulse=Time.unscaledTime+.25f;
+            if(id==3)pulse=Time.unscaledTime+.25f;
             if(haptic&&Application.isMobilePlatform)Handheld.Vibrate();
         }
         void Send(string type,object fields=null)=>Run(()=>session.Send(type,fields));
         void ClearRoom()
         {
             StopCamera();state=null;self=null;
+            denied=showBadge=pendingShot=false;
+            nextAction=impactUntil=feedbackUntil=pulse=0;
+            firedAt=-10;
+            if(badge)Destroy(badge);
+            badge=null;badgeKey=null;
             localPause=safe=consent=false;overlay=timeline=code="";
             if(qr)Destroy(qr);qr=null;
         }
@@ -150,12 +182,18 @@ namespace Strike.Mobile
                 if(session.RenewalDue)Run(session.Renew);else Send("HEARTBEAT");
             }
             if(Keyboard.current?.escapeKey.wasPressedThisFrame==true)Exit();
-            if(Active&&!simulation)Scan();else StopCamera();
+            if(pendingShot&&Time.unscaledTime-firedAt>4){
+                pendingShot=false;
+                notice="No confirmation. Check your connection.";
+            }
+            if(Playing&&!simulation)Scan();else StopCamera();
         }
         void OnApplicationPause(bool paused)
         {
-            if(!paused)return;
-            StopCamera();if(Live)localPause=true;
+            suspended=paused;
+            if(!paused || requesting)return;
+            StopCamera();
+            if(Live)localPause=true;
         }
         void Inspect(string title,string path)=>Run(async()=>{
             var current=session;
@@ -165,13 +203,17 @@ namespace Strike.Mobile
         });
         void OnGUI()
         {
+            GUI.matrix=Matrix4x4.identity;
             var area=Screen.safeArea;
             float scale=Mathf.Min(area.width/400,area.height/800);
             if(scale<=0)return;
-            if(!Active||simulation||!CameraReady)Box(0,0,Screen.width,Screen.height,ink);
+            if(!Playing||simulation||!CameraReady)Box(0,0,Screen.width,Screen.height,ink);
+            else DrawCamera();
+            if(Playing)DrawReticle(scale);
             GUI.matrix=Matrix4x4.TRS(new Vector3(area.center.x-200*scale,Screen.height-area.center.y-400*scale,0),Quaternion.identity,Vector3.one*scale);
             float elapsed=Time.unscaledTime-started;
             if(elapsed<1&&!reduced){Prism(200,340,50,accent);Text("AR  /  STRIKE",92,445,295,30);Meter(95,510,210,elapsed,accent);return;}
+            if(Playing)Box(17,7,184,50,panel,9);
             Text("AR  /  STRIKE",24,16,230,22,accent);
             if(session!=null&&Button("EXIT",9,293,83,red)){Exit();return;}
             if(screen=="Room"&&self!=null)RoomUI();

@@ -62,9 +62,9 @@ namespace Strike.Mobile
                     Text("Participant badge",24,105,352,26);
                     Text("Tap to save this room's temporary badge.",24,165,352,14);
                     Badge((string)self["marker"]);
-                    Text("Only share with consenting players.",24,411,352,15,amber);
-                    Text("Walk only. Pause if the arena is unsafe.",24,456,352,14,secondary);
-                    Text("Camera processing is local.",24,495,352,14,secondary);
+                    Text("Wear a print or use a second display.",24,516,352,15,amber);
+                    Text("Show only your own badge in this room.",24,558,352,14,secondary);
+                    Text("The camera scans badges on your phone.",24,604,352,14,secondary);
                 }
                 if(Button("Back to lobby",671))overlay="";
                 return;
@@ -89,7 +89,7 @@ namespace Strike.Mobile
             GUI.EndScrollView();
             Text("H Host    + Ready    x Offline    /    "+team+"   "+(Host?"HOST":"PLAYER"),24,372,352,12,secondary);
             if(Button("Switch",404,24,112))Send("SWITCH_TEAM");
-            if(Button(simulation?"Simulated":"Camera",404,144,112))simulation=!simulation;
+            if(Button(simulation?"Simulated":"Camera",404,144,112)){simulation=!simulation;denied=false;}
             if(Button("Badge",404,264,112))overlay="Badge";
             bool ready=status=="READY";
             if(Button((consent?"[x]":"[ ]")+"  I consent to play",462)){
@@ -124,7 +124,8 @@ namespace Strike.Mobile
                     Send((bool)state["paused"]?"RESUME":"PAUSE");
                 return;
             }
-            if(Button("Pause",181,24,111))localPause=true;
+            if(Button("Pause",181,24,111)){localPause=true;StopCamera();return;}
+            if(Button(showBadge?"Back":"My badge",181,143,114)){showBadge=!showBadge;StopCamera();return;}
             if(Host&&Button("Pause all",181,251,125,red))Send("PAUSE");
             if(status!="ACTIVE")
             {
@@ -132,33 +133,104 @@ namespace Strike.Mobile
                 Text("Move to safety if needed.",24,467);
                 return;
             }
-            if(!simulation&&!CameraReady){
-                if(Button("Use simulation",474,24,170))simulation=true;
-                if(Button("Retry camera",474,206,170)){StopCamera();denied=false;}
+            if(showBadge)
+            {
+                Text("Camera off    /    Match still live",24,255,352,16,amber);
+                GUI.BeginGroup(new Rect(0,85,400,585));
+                Badge((string)self["marker"]);
+                GUI.EndGroup();
+                Text("Show your badge to the other player.",24,603,352,15);
+                Text($"HP   {self["health"]}",24,655,352,24,Time.unscaledTime<impactUntil?red:mint);
+                return;
             }
-            var target=simulation?(string)Target?["marker"]:detected;
+            if(!simulation&&denied){
+                if(Button("My badge",474,24,170)){StopCamera();showBadge=true;return;}
+                if(Button("Retry camera",474,206,170)){StopCamera();denied=false;return;}
+            }
+            var target=CurrentTarget();
             int energy=(int)self["energy"];
-            bool allowed=ClientRules.CanTag(Active,target,energy);
+            bool cooling=Time.unscaledTime<nextAction;
+            bool allowed=target!=null && energy>0 && !cooling && !pendingShot && !busy;
+            bool support=target!=null && (string)target["team"]==team;
             var oldColor=GUI.color;
             GUI.color=new Color(1,1,1,hudAlpha);
             Box(24,244,352,63,panel,10);
             Text(Objective(kind),33,248,331,13,secondary);
-            Text(simulation?"SIM   /   "+((string)Target?["name"]??"Waiting"):tracking,33,274,331,14,mint);
-            var glow=Time.unscaledTime<pulse?mint:allowed?accent:paper;
-            var matrix=GUI.matrix;
-            for(int i=0;i<4;i++){
-                GUIUtility.RotateAroundPivot(90,new Vector2(200,390));
-                Box(198,390-28*hudSize,4,13*hudSize,glow);
+            string statusLine=simulation?"SIMULATION":tracking??"Opening camera";
+            if(target!=null)statusLine=(simulation?"SIM  /  ":"")+(support?"SUPPORT   ":"LOCKED   ")+target["name"];
+            Text(statusLine,33,274,331,14,target==null?paper:mint);
+            if(Time.unscaledTime<impactUntil || Time.unscaledTime<feedbackUntil)
+            {
+                bool hurt=Time.unscaledTime<impactUntil;
+                Box(104,444,192,37,panel,10);
+                Text(hurt?$"HIT    −{damage} HP":feedback,116,450,174,12,hurt?red:mint);
             }
-            GUI.matrix=matrix;
-            if(simulation||CameraReady)Prism(200,537,25*hudSize,glow);
+            if(simulation||CameraReady)Prism(200,537,25*hudSize,Time.unscaledTime<pulse?mint:accent);
             if(kind=="ENERGY"&&Button("Collect",514,24,116,mint,(bool?)self["boost"]==true))Send("COLLECT");
             Box(18,588,364,78,panel,10);
             Meter(30,601,340,(int)self["health"]/100f,mint);
             Text($"HP  {self["health"]}      ENERGY  {energy}/10      SHIELD  {self["shield"]}s",30,620,346,14);
             GUI.color=oldColor;
-            if(Button("Recharge",679,left?228:24,148,null,energy<10&&!busy))Send("RECHARGE");
-            if(Button(allowed?"TAG":"No target",679,left?24:184,192,accent,allowed&&!busy))Send("TAG_REQUEST",new{marker=target});
+            if(Button("Recharge",679,left?228:24,148,null,energy<10&&!busy&&!cooling&&!pendingShot))
+            {
+                nextAction=Time.unscaledTime+1.5f;
+                Send("RECHARGE");
+            }
+            string action=energy==0?"Empty":pendingShot?"Sending…":cooling?"Charging":
+                target==null?"Center badge":support?"RESTORE":simulation?"TEST TAG":"FIRE";
+            if(Button(action,679,left?24:184,192,accent,allowed))Fire(target);
+        }
+
+        JToken CurrentTarget()
+        {
+            if(!Playing)return null;
+            if(simulation)return Target;
+            if(!CameraReady||Time.unscaledTime>deadlineImage)return null;
+            return sight.Target(state,self,Time.unscaledTime);
+        }
+
+        void Fire(JToken displayed)
+        {
+            var current=CurrentTarget();
+            if(busy || current==null || pendingShot || Time.unscaledTime<nextAction ||
+                (string)current["marker"]!=(string)displayed?["marker"] ||
+                !ClientRules.CanTag(Playing,(string)current["marker"],(int)self["energy"]))return;
+            firedAt=Time.unscaledTime;
+            nextAction=firedAt+(float)Aim.Recovery;
+            pendingShot=true;
+            Send("TAG_REQUEST",new{marker=(string)current["marker"]});
+        }
+
+        void DrawReticle(float scale)
+        {
+            float now=Time.unscaledTime;
+            float x=Screen.width*.5f,y=Screen.height*.5f;
+            bool locked=CurrentTarget()!=null;
+            var color=now<pulse?mint:locked?accent:paper;
+            var pivot=new Vector2(x,y);
+            var old=GUI.matrix;
+            float unit=scale*hudSize;
+            float radius=unit*(locked?17:24);
+            if(!reduced && now-firedAt<.18f)
+            {
+                float progress=Mathf.Clamp01((now-firedAt)/.18f);
+                float r=(8-5*progress)*scale;
+                Box(x-r,y+128*scale*(1-progress)-r,2*r,2*r,accent,r);
+            }
+            for(int i=0;i<4;i++)
+            {
+                GUIUtility.RotateAroundPivot(90,pivot);
+                Box(x-2.5f*unit,y-radius-unit,5*unit,13*unit,ink,unit);
+                Box(x-1.25f*unit,y-radius,2.5f*unit,11*unit,color,unit);
+            }
+            GUI.matrix=old;
+            Box(x-2*unit,y-2*unit,4*unit,4*unit,color,2*unit);
+            if(now<impactUntil)
+            {
+                float edge=scale*(reduced?3:3+6*(impactUntil-now));
+                Box(0,0,edge,Screen.height,red);
+                Box(Screen.width-edge,0,edge,Screen.height,red);
+            }
         }
     }
 }

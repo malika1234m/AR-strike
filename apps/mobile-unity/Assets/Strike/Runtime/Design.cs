@@ -91,16 +91,16 @@ namespace Strike.Mobile
             Text(name+"    "+(suffix=="%"?value.ToString("P0"):value.ToString("0")+suffix),24,y,352,14,secondary);
             return GUI.HorizontalSlider(new Rect(24,y+31,352,26),value,min,max);
         }
-        readonly AudioClip[] tones=new AudioClip[11];
-        // Interaction, countdown, assignment, tag, recharge, shield, out, return, win, loss, achievement.
+        readonly AudioClip[] tones=new AudioClip[12];
+        // Interaction, countdown, assignment, tag, recharge, shield, out, return, win, loss, achievement, incoming impact.
         void Cue(int id)
         {
             float volume=id==8||id==9?music:effects;
             if(volume<=0||fx==null)return;
             if(!tones[id])
             {
-                int[] notes={760,440,550,990,320,660,294,784,523,392,880};
-                int steps=id>=8?4:id==0?1:2;
+                int[] notes={760,440,550,990,320,660,294,784,523,392,880,205};
+                int steps=id==11?2:id>=8?4:id==0?1:2;
                 var wave=new float[steps*3200];
                 for(int i=0;i<wave.Length;i++){
                     float t=(i%3200)/24000f;
